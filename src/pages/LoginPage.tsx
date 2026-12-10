@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 
@@ -15,7 +15,7 @@ export function LoginPage() {
   const [infoMsg, setInfoMsg] = useState<string | null>(null)
 
   if (user) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/today" replace />
   }
 
   const redirectUrl = `${window.location.origin}${import.meta.env.BASE_URL}`
@@ -60,7 +60,12 @@ export function LoginPage() {
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-        <h1 className="text-2xl font-bold tracking-tight">DayLoop</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold tracking-tight">DayLoop</h1>
+          <Link to="/about" className="text-xs text-slate-400 hover:text-emerald-400">
+            ← Home &amp; Downloads
+          </Link>
+        </div>
         <p className="mt-1 text-sm text-slate-400">
           {mode === 'signin' ? 'Sign in to your habit tracker' : 'Create your private account'}
         </p>

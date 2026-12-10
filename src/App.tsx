@@ -1,7 +1,8 @@
 import { Suspense, lazy } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './components/ProtectedRoute'
-import { AuthProvider } from './context/AuthContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
+import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/LoginPage'
 import { TodayPage } from './pages/TodayPage'
 
@@ -26,15 +27,24 @@ function PageFallback() {
   )
 }
 
+function HomeGate() {
+  const { user, loading } = useAuth()
+  if (loading) return <PageFallback />
+  return user ? <TodayPage /> : <LandingPage />
+}
+
 function App() {
   return (
     <AuthProvider>
       <HashRouter>
         <Suspense fallback={<PageFallback />}>
           <Routes>
+            <Route path="/" element={<HomeGate />} />
+            <Route path="/downloads" element={<LandingPage />} />
+            <Route path="/about" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route
-              path="/"
+              path="/today"
               element={
                 <ProtectedRoute>
                   <TodayPage />

@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CheckSquare,
   Download,
+  Info,
   LayoutDashboard,
   ListTodo,
   LogOut,
@@ -65,6 +66,11 @@ export function Navbar() {
         : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
     }`
 
+  const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium ${
+      isActive ? 'text-emerald-400' : 'text-slate-400'
+    }`
+
   return (
     <>
       {offline && (
@@ -76,12 +82,15 @@ export function Navbar() {
           You are offline. Reconnect to sync changes with Supabase.
         </div>
       )}
+
       <header className="border-b border-slate-800 bg-slate-900/70 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-6">
-            <span className="text-lg font-bold tracking-tight text-white">DayLoop</span>
-            <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1">
-              <NavLink to="/" end className={linkClass}>
+            <NavLink to="/" className="text-lg font-bold tracking-tight text-white">
+              DayLoop
+            </NavLink>
+            <nav aria-label="Main navigation" className="hidden md:flex items-center gap-1">
+              <NavLink to="/today" className={linkClass}>
                 <CheckSquare className="h-4 w-4" />
                 Today
               </NavLink>
@@ -101,6 +110,10 @@ export function Navbar() {
                 <Bell className="h-4 w-4" />
                 Reminders
               </NavLink>
+              <NavLink to="/downloads" className={linkClass}>
+                <Info className="h-4 w-4" />
+                Apps
+              </NavLink>
             </nav>
           </div>
 
@@ -112,9 +125,16 @@ export function Navbar() {
                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-xs font-medium text-emerald-400 hover:bg-emerald-500/25 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
-                Install App
+                <span className="hidden sm:inline">Install App</span>
               </button>
             )}
+            <NavLink
+              to="/downloads"
+              aria-label="Apps and downloads"
+              className="md:hidden rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800"
+            >
+              <Info className="h-4 w-4" />
+            </NavLink>
             <button
               type="button"
               onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
@@ -122,25 +142,48 @@ export function Navbar() {
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 cursor-pointer"
             >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <NotificationBell />
-            <span className="hidden md:inline text-xs text-slate-400">{user?.email}</span>
+            <span className="hidden lg:inline text-xs text-slate-400">{user?.email}</span>
             <button
               type="button"
               onClick={signOut}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Sign Out
+              <span className="hidden sm:inline">Sign Out</span>
             </button>
           </div>
         </div>
       </header>
+
+      {/* Mobile / Small Tablet Bottom Tab Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 flex border-t border-slate-800 bg-slate-900/95 backdrop-blur"
+      >
+        <NavLink to="/today" className={mobileLinkClass}>
+          <CheckSquare className="h-4 w-4" />
+          Today
+        </NavLink>
+        <NavLink to="/habits" className={mobileLinkClass}>
+          <ListTodo className="h-4 w-4" />
+          Habits
+        </NavLink>
+        <NavLink to="/calendar" className={mobileLinkClass}>
+          <CalendarDays className="h-4 w-4" />
+          Calendar
+        </NavLink>
+        <NavLink to="/dashboard" className={mobileLinkClass}>
+          <LayoutDashboard className="h-4 w-4" />
+          Stats
+        </NavLink>
+        <NavLink to="/reminders" className={mobileLinkClass}>
+          <Bell className="h-4 w-4" />
+          Alerts
+        </NavLink>
+      </nav>
     </>
   )
 }

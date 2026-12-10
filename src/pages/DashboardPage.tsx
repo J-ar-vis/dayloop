@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download, Flame, Sparkles, TrendingUp } from 'lucide-react'
 import {
   Area,
@@ -18,6 +18,7 @@ import {
 } from 'recharts'
 import { HeatmapCalendar } from '../components/HeatmapCalendar'
 import { Navbar } from '../components/Navbar'
+import { useFocusRefresh } from '../hooks/useFocusRefresh'
 import {
   computeAnalytics,
   exportLogsToCsv,
@@ -75,9 +76,8 @@ export function DashboardPage() {
   const fetchStart = startStr < `${currentYear}-01-01` ? startStr : `${currentYear}-01-01`
   const fetchEnd = endStr > `${currentYear}-12-31` ? endStr : `${currentYear}-12-31`
 
-  useEffect(() => {
-    let cancelled = false
-    Promise.all([
+  const fetchDashboard = useCallback(async () => {
+    const [habRes, catRes, logRes] = await Promise.all([
       supabase.from('habits').select('*').order('created_at'),
       supabase.from('categories').select('*').order('sort_order'),
       supabase
@@ -85,17 +85,37 @@ export function DashboardPage() {
         .select('*')
         .gte('log_date', fetchStart)
         .lte('log_date', fetchEnd),
-    ]).then(([habRes, catRes, logRes]) => {
+    ])
+    return {
+      habits: habRes.data ?? [],
+      categories: catRes.data ?? [],
+      logs: logRes.data ?? [],
+    }
+  }, [fetchStart, fetchEnd])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchDashboard().then((data) => {
       if (cancelled) return
-      setHabits(habRes.data ?? [])
-      setCategories(catRes.data ?? [])
-      setLogs(logRes.data ?? [])
+      setHabits(data.habits)
+      setCategories(data.categories)
+      setLogs(data.logs)
       setLoading(false)
     })
     return () => {
       cancelled = true
     }
-  }, [fetchStart, fetchEnd])
+  }, [fetchDashboard])
+
+  useFocusRefresh(
+    useCallback(() => {
+      fetchDashboard().then((data) => {
+        setHabits(data.habits)
+        setCategories(data.categories)
+        setLogs(data.logs)
+      })
+    }, [fetchDashboard])
+  )
 
   const analytics = useMemo(
     () =>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Check,
   ChevronLeft,
@@ -10,6 +10,7 @@ import {
 import { Link, useSearchParams } from 'react-router-dom'
 import { Navbar } from '../components/Navbar'
 import { useAuth } from '../context/AuthContext'
+import { useFocusRefresh } from '../hooks/useFocusRefresh'
 import { formatFriendlyDate, getLocalDateString, shiftLocalDate } from '../lib/dates'
 import { isHabitScheduledOnDate } from '../lib/recurrence'
 import { supabase } from '../lib/supabase'
@@ -36,23 +37,42 @@ export function TodayPage() {
   const [skippingHabitId, setSkippingHabitId] = useState<string | null>(null)
   const [skipReason, setSkipReason] = useState('')
 
-  useEffect(() => {
-    let cancelled = false
-    Promise.all([
+  const fetchDay = useCallback(async () => {
+    const [habRes, catRes, logRes] = await Promise.all([
       supabase.from('habits').select('*').eq('archived', false).order('start_time'),
       supabase.from('categories').select('*').order('sort_order'),
       supabase.from('habit_logs').select('*').eq('log_date', selectedDate),
-    ]).then(([habRes, catRes, logRes]) => {
+    ])
+    return {
+      habits: habRes.data ?? [],
+      categories: catRes.data ?? [],
+      logs: logRes.data ?? [],
+    }
+  }, [selectedDate])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchDay().then((data) => {
       if (cancelled) return
-      setHabits(habRes.data ?? [])
-      setCategories(catRes.data ?? [])
-      setLogs(logRes.data ?? [])
+      setHabits(data.habits)
+      setCategories(data.categories)
+      setLogs(data.logs)
       setLoading(false)
     })
     return () => {
       cancelled = true
     }
-  }, [selectedDate])
+  }, [fetchDay])
+
+  useFocusRefresh(
+    useCallback(() => {
+      fetchDay().then((data) => {
+        setHabits(data.habits)
+        setCategories(data.categories)
+        setLogs(data.logs)
+      })
+    }, [fetchDay])
+  )
 
   const catMap = new Map(categories.map((c) => [c.id, c]))
   const logByHabit = new Map(logs.map((l) => [l.habit_id, l]))

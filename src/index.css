@@ -49,3 +49,9 @@ html.light .text-slate-500 {
 html.light .hover\:bg-slate-800:hover {
   background-color: #e2e8f0 !important;
 }
+
+@media (max-width: 767px) {
+  body {
+    padding-bottom: 4.25rem;
+  }
+}
