@@ -1,5 +1,62 @@
 @import "tailwindcss";
 
+@keyframes dayloop-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes dayloop-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes dayloop-glow {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.06);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: dayloop-marquee 26s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-float {
+  animation: dayloop-float 5s ease-in-out infinite;
+}
+
+.animate-glow {
+  animation: dayloop-glow 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-float,
+  .animate-glow {
+    animation: none;
+  }
+}
+
 /* Clean Light Mode surface & contrast overrides toggled by html.light */
 html.light body {
   background-color: #f8fafc;
@@ -7,13 +64,16 @@ html.light body {
 }
 
 html.light .bg-slate-950,
-html.light .bg-slate-950\/70 {
+html.light .bg-slate-950\/70,
+html.light .bg-slate-950\/90 {
   background-color: #f8fafc !important;
 }
 
 html.light .bg-slate-900,
 html.light .bg-slate-900\/70,
-html.light .bg-slate-900\/40 {
+html.light .bg-slate-900\/40,
+html.light .bg-slate-900\/30,
+html.light .bg-slate-900\/95 {
   background-color: #ffffff !important;
 }
 
@@ -27,6 +87,7 @@ html.light .bg-slate-800\/80 {
 
 html.light .border-slate-800,
 html.light .border-slate-700,
+html.light .border-slate-800\/80,
 html.light .border-slate-800\/60 {
   border-color: #cbd5e1 !important;
 }

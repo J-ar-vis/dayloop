@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useLogoVariant } from '../lib/logo'
+import { DayLoopLogo } from './DayLoopLogo'
 import { NotificationBell } from './NotificationBell'
 
 interface BeforeInstallPromptEvent extends Event {
@@ -23,6 +25,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function Navbar() {
   const { user, signOut } = useAuth()
+  const [logoVariant] = useLogoVariant()
   const [theme, setTheme] = useState<'dark' | 'light'>(() =>
     localStorage.getItem('dayloop-theme') === 'light' ? 'light' : 'dark'
   )
@@ -86,7 +89,8 @@ export function Navbar() {
       <header className="border-b border-slate-800 bg-slate-900/70 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-6">
-            <NavLink to="/" className="text-lg font-bold tracking-tight text-white">
+            <NavLink to="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-white">
+              <DayLoopLogo variant={logoVariant} size={26} />
               DayLoop
             </NavLink>
             <nav aria-label="Main navigation" className="hidden md:flex items-center gap-1">
