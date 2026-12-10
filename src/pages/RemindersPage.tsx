@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { BellRing, Pause, Play, Plus, Smartphone, Trash2 } from 'lucide-react'
+import { BellRing, CalendarPlus, Pause, Play, Plus, Smartphone, Trash2 } from 'lucide-react'
 import { Navbar } from '../components/Navbar'
 import { useAuth } from '../context/AuthContext'
+import { downloadIcsCalendar } from '../lib/calendarExport'
 import { getLocalDateString } from '../lib/dates'
 import { WEEKDAY_LABELS } from '../lib/recurrence'
 import {
@@ -173,14 +174,24 @@ export function RemindersPage() {
               Habit reminders repeat with your schedule; standalone reminders handle one-offs.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={enableWebPush}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
-          >
-            <BellRing className="h-4 w-4" />
-            Enable Browser &amp; Push Alerts
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => downloadIcsCalendar(habits, reminders)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
+            >
+              <CalendarPlus className="h-4 w-4 text-emerald-400" />
+              Export .ics for Google Calendar
+            </button>
+            <button
+              type="button"
+              onClick={enableWebPush}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+            >
+              <BellRing className="h-4 w-4" />
+              Enable Browser &amp; Push Alerts
+            </button>
+          </div>
         </div>
 
         {pushStatus && (
@@ -194,10 +205,11 @@ export function RemindersPage() {
           <Smartphone className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
           <p>
             <strong className="text-slate-200">Free Reminder Tiers:</strong> Tier 1 (In-app bell +
-            Browser notifications) works immediately while DayLoop is open. Tier 2 (Background Web
-            Push via Supabase Edge Functions + <code>pg_cron</code>) works when closed on desktop
-            &amp; Android—note that <strong>iOS Safari requires adding DayLoop to Home Screen</strong>{' '}
-            first.
+            Browser notifications) works while DayLoop is open. Tier 3 (
+            <strong>Google Calendar <code>.ics</code></strong>) is the most reliable free phone
+            fallback: click <em>Export .ics for Google Calendar</em> above, then open{' '}
+            <code>calendar.google.com</code> → Settings → <strong>Import &amp; export</strong> to
+            get native phone alerts even when DayLoop is closed!
           </p>
         </section>
 

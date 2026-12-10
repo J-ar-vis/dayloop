@@ -1,30 +1,42 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react'
+import {
+  Archive,
+  ArchiveRestore,
+  CalendarPlus,
+  Download,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import { HabitFormModal } from '../components/HabitFormModal'
 import { Navbar } from '../components/Navbar'
+import { buildGoogleCalendarUrl, downloadIcsCalendar } from '../lib/calendarExport'
 import { WEEKDAY_LABELS } from '../lib/recurrence'
 import { supabase } from '../lib/supabase'
-import type { Category, Habit, Subcategory } from '../types/habit'
+import type { Category, Habit, Reminder, Subcategory } from '../types/habit'
 
 export function HabitsPage() {
   const [habits, setHabits] = useState<Habit[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [subcategories, setSubcategories] = useState<Subcategory[]>([])
+  const [reminders, setReminders] = useState<Reminder[]>([])
   const [showArchived, setShowArchived] = useState(false)
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
 
   const fetchAll = useCallback(async () => {
-    const [habRes, catRes, subRes] = await Promise.all([
+    const [habRes, catRes, subRes, remRes] = await Promise.all([
       supabase.from('habits').select('*').order('created_at', { ascending: false }),
       supabase.from('categories').select('*').order('sort_order'),
       supabase.from('subcategories').select('*').order('name'),
+      supabase.from('reminders').select('*').eq('active', true),
     ])
     return {
       habits: habRes.data ?? [],
       categories: catRes.data ?? [],
       subcategories: subRes.data ?? [],
+      reminders: remRes.data ?? [],
     }
   }, [])
 
@@ -33,6 +45,7 @@ export function HabitsPage() {
     setHabits(data.habits)
     setCategories(data.categories)
     setSubcategories(data.subcategories)
+    setReminders(data.reminders)
   }
 
   useEffect(() => {
@@ -42,6 +55,7 @@ export function HabitsPage() {
       setHabits(data.habits)
       setCategories(data.categories)
       setSubcategories(data.subcategories)
+      setReminders(data.reminders)
       setLoading(false)
     })
     return () => {
@@ -90,7 +104,16 @@ export function HabitsPage() {
               Define your routines once; DayLoop schedules them automatically.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => downloadIcsCalendar(habits, reminders)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 cursor-pointer"
+              title="Import into Google Calendar or Apple Calendar"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export .ics
+            </button>
             <button
               type="button"
               onClick={() => setShowArchived((v) => !v)}
@@ -151,6 +174,16 @@ export function HabitsPage() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    <a
+                      href={buildGoogleCalendarUrl(h)}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Add to Google Calendar"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-300 hover:bg-slate-800"
+                    >
+                      <CalendarPlus className="h-3.5 w-3.5 text-emerald-400" />
+                      <span className="hidden sm:inline">GCal</span>
+                    </a>
                     <button
                       type="button"
                       onClick={() => {
