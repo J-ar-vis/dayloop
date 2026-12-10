@@ -80,6 +80,9 @@ async function getSession(url, key) {
     }
   }
 
+  if (!process.stdin.isTTY) {
+    throw new Error('Not signed in. Run "npm run sync:mac" in Terminal once to sign in.')
+  }
   console.log('First-time setup: sign in to your DayLoop account.')
   const email = await promptLine('DayLoop Email: ')
   const password = await promptLine('DayLoop Password: ')
@@ -137,7 +140,10 @@ function readAppleReminders() {
       return outLines as string
     end tell
   `
-  const raw = execFileSync('osascript', ['-e', script], { encoding: 'utf8' }).trim()
+  const raw = execFileSync('osascript', ['-e', script], {
+    encoding: 'utf8',
+    timeout: 8000,
+  }).trim()
   if (!raw) return []
   return raw.split('\n').map((line) => {
     const [name = '', done = 'false', body = ''] = line.split('|||')
@@ -178,18 +184,11 @@ function createAppleReminder(title, body, dateStr, timeStr) {
   `
   const [y, m, d] = dateStr.split('-')
   const [hh, mm] = timeStr ? timeStr.slice(0, 5).split(':') : ['9', '0']
-  execFileSync('osascript', [
-    '-e',
-    script,
-    title,
-    body,
-    timeStr ? 'yes' : 'no',
-    y,
-    m,
-    d,
-    hh,
-    mm,
-  ])
+  execFileSync(
+    'osascript',
+    ['-e', script, title, body, timeStr ? 'yes' : 'no', y, m, d, hh, mm],
+    { timeout: 8000 }
+  )
 }
 
 async function main() {
