@@ -30,10 +30,10 @@ export function Navbar() {
               <CalendarDays className="h-4 w-4" />
               Calendar
             </NavLink>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-600 cursor-not-allowed">
+            <NavLink to="/dashboard" className={linkClass}>
               <LayoutDashboard className="h-4 w-4" />
               Dashboard
-            </span>
+            </NavLink>
           </nav>
         </div>
 
