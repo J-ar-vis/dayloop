@@ -34,7 +34,10 @@ jobs:
         run: npm run lint
 
       - name: Build production bundle
-        run: npm run build
+       env:
+        VITE_SUPABASE_URL: ${{ https://jpepebrcggascmsmckao.supabase.co }}
+        VITE_SUPABASE_ANON_KEY: ${{ sb_publishable_J0Ee6fDf8PKS-fEh0Qtehg_0839CBcT }}
+       run: npm run build
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
@@ -51,3 +54,7 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+
+
+    
