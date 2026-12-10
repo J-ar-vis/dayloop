@@ -40,3 +40,18 @@ export interface Habit {
   sort_order: number
   created_at: string
 }
+
+export type LogStatus = 'completed' | 'skipped'
+
+export interface HabitLog {
+  id: string
+  user_id: string
+  habit_id: string
+  log_date: string
+  status: LogStatus
+  actual_minutes: number | null
+  note: string | null
+  skip_reason: string | null
+  completed_at: string | null
+}
+

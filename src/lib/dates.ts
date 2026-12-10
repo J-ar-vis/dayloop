@@ -44,3 +44,21 @@ export function computeMinutesBetween(start: string, end: string): number | null
   const diff = eh * 60 + em - (sh * 60 + sm)
   return diff > 0 ? diff : null
 }
+
+/** Moves YYYY-MM-DD forward or backward by deltaDays in local time. */
+export function shiftLocalDate(dateStr: string, deltaDays: number): string {
+  const d = parseLocalDate(dateStr)
+  d.setDate(d.getDate() + deltaDays)
+  return getLocalDateString(d)
+}
+
+/** Formats YYYY-MM-DD nicely, e.g. "Fri, 11 Dec 2026". */
+export function formatFriendlyDate(dateStr: string): string {
+  return parseLocalDate(dateStr).toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
