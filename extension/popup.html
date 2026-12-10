@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>DayLoop</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div>
+        <h1>DayLoop</h1>
+        <p id="date-label" class="subtitle"></p>
+      </div>
+      <div class="header-actions">
+        <a id="open-app-link" target="_blank" rel="noreferrer" class="btn-ghost">Open App</a>
+        <button id="signout-btn" type="button" class="btn-ghost hidden">Sign Out</button>
+      </div>
+    </header>
+
+    <main id="login-view" class="card hidden">
+      <p class="muted">Sign in with your DayLoop email &amp; password.</p>
+      <form id="login-form">
+        <input id="email-input" type="email" placeholder="Email" required />
+        <input id="password-input" type="password" placeholder="Password" required />
+        <p id="login-error" class="error hidden"></p>
+        <button type="submit" class="btn-primary">Sign In</button>
+      </form>
+    </main>
+
+    <main id="list-view" class="hidden">
+      <div id="summary" class="summary"></div>
+      <p id="list-error" class="error hidden"></p>
+      <ul id="habit-list" class="habit-list"></ul>
+      <p id="empty-state" class="empty hidden">No habits scheduled today.</p>
+    </main>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
