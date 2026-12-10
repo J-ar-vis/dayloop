@@ -26,10 +26,10 @@ export function Navbar() {
               <ListTodo className="h-4 w-4" />
               Habits
             </NavLink>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-600 cursor-not-allowed">
+            <NavLink to="/calendar" className={linkClass}>
               <CalendarDays className="h-4 w-4" />
               Calendar
-            </span>
+            </NavLink>
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-600 cursor-not-allowed">
               <LayoutDashboard className="h-4 w-4" />
               Dashboard

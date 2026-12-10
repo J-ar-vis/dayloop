@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
+import { CalendarPage } from './pages/CalendarPage'
 import { HabitsPage } from './pages/HabitsPage'
 import { LoginPage } from './pages/LoginPage'
 import { TodayPage } from './pages/TodayPage'
@@ -24,6 +25,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <HabitsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/calendar"
+            element={
+              <ProtectedRoute>
+                <CalendarPage />
               </ProtectedRoute>
             }
           />

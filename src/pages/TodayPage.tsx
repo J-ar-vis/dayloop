@@ -7,7 +7,7 @@ import {
   MessageSquare,
   SkipForward,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Navbar } from '../components/Navbar'
 import { useAuth } from '../context/AuthContext'
 import { formatFriendlyDate, getLocalDateString, shiftLocalDate } from '../lib/dates'
@@ -17,8 +17,12 @@ import type { Category, Habit, HabitLog } from '../types/habit'
 
 export function TodayPage() {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
   const todayStr = getLocalDateString()
-  const [selectedDate, setSelectedDate] = useState(todayStr)
+  const paramDate = searchParams.get('date')
+  const [selectedDate, setSelectedDate] = useState(
+    paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate) ? paramDate : todayStr
+  )
 
   const [habits, setHabits] = useState<Habit[]>([])
   const [categories, setCategories] = useState<Category[]>([])

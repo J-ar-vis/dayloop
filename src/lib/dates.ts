@@ -62,3 +62,25 @@ export function formatFriendlyDate(dateStr: string): string {
   })
 }
 
+/** Returns leading nulls (Mon-first) + YYYY-MM-DD strings for all days in a month. */
+export function getCalendarGridDays(year: number, monthIndex0: number): (string | null)[] {
+  const firstDay = new Date(year, monthIndex0, 1)
+  const firstIso = firstDay.getDay() === 0 ? 7 : firstDay.getDay()
+  const daysInMonth = new Date(year, monthIndex0 + 1, 0).getDate()
+
+  const cells: (string | null)[] = Array(firstIso - 1).fill(null)
+  for (let day = 1; day <= daysInMonth; day++) {
+    cells.push(getLocalDateString(new Date(year, monthIndex0, day)))
+  }
+  return cells
+}
+
+/** Formats month title, e.g. "December 2026". */
+export function formatMonthTitle(year: number, monthIndex0: number): string {
+  return new Date(year, monthIndex0, 1).toLocaleDateString('en-IN', {
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+
