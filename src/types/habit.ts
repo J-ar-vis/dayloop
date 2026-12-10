@@ -55,3 +55,24 @@ export interface HabitLog {
   completed_at: string | null
 }
 
+export type ReminderRecurrence = 'once' | 'daily' | 'weekdays'
+export type ReminderChannel = 'in_app' | 'push' | 'email'
+
+export interface Reminder {
+  id: string
+  user_id: string
+  habit_id: string | null
+  title: string
+  offset_minutes: number | null
+  remind_time: string | null
+  remind_date: string | null
+  recurrence_type: ReminderRecurrence
+  weekdays: number[]
+  channel: ReminderChannel
+  snoozed_until: string | null
+  active: boolean
+  last_sent_at: string | null
+  created_at: string
+}
+
+

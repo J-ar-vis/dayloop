@@ -48,6 +48,7 @@ export function HabitFormModal({
   const [addingCat, setAddingCat] = useState(false)
   const [newCatName, setNewCatName] = useState('')
   const [newCatIcon, setNewCatIcon] = useState('✨')
+  const [reminderOffsets, setReminderOffsets] = useState<number[]>([])
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -134,15 +135,34 @@ export function HabitFormModal({
       end_date: recurrenceType === 'once' ? startDate : endDate || null,
     }
 
-    const { error } = habit
-      ? await supabase.from('habits').update(payload).eq('id', habit.id)
-      : await supabase.from('habits').insert(payload)
+    const { data: savedHabit, error } = habit
+      ? await supabase.from('habits').update(payload).eq('id', habit.id).select('id').single()
+      : await supabase.from('habits').insert(payload).select('id').single()
 
-    setSaving(false)
     if (error) {
+      setSaving(false)
       setErrorMsg(error.message)
       return
     }
+
+    if (savedHabit && reminderOffsets.length > 0) {
+      await supabase.from('reminders').insert(
+        reminderOffsets.map((offset) => ({
+          user_id: user.id,
+          habit_id: savedHabit.id,
+          title:
+            offset === 0
+              ? `Time for ${title.trim()}`
+              : `${title.trim()} in ${offset} mins`,
+          offset_minutes: offset,
+          recurrence_type: 'daily',
+          channel: 'push',
+          active: true,
+        }))
+      )
+    }
+
+    setSaving(false)
     onSaved()
   }
 
@@ -352,6 +372,44 @@ export function HabitFormModal({
               </div>
             )}
           </div>
+
+          {!habit && (
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                Reminders (optional)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { offset: 0, label: 'At start' },
+                  { offset: 15, label: '15m before' },
+                  { offset: 30, label: '30m before' },
+                  { offset: 60, label: '1h before' },
+                ].map((opt) => {
+                  const selected = reminderOffsets.includes(opt.offset)
+                  return (
+                    <button
+                      key={opt.offset}
+                      type="button"
+                      onClick={() =>
+                        setReminderOffsets((prev) =>
+                          prev.includes(opt.offset)
+                            ? prev.filter((x) => x !== opt.offset)
+                            : [...prev, opt.offset]
+                        )
+                      }
+                      className={`rounded-lg px-2.5 py-1 text-xs cursor-pointer ${
+                        selected
+                          ? 'bg-emerald-500 text-slate-950 font-medium'
+                          : 'border border-slate-700 bg-slate-950 text-slate-300'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {errorMsg && (
             <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">

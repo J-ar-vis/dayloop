@@ -1,6 +1,14 @@
-import { CalendarDays, CheckSquare, LayoutDashboard, ListTodo, LogOut } from 'lucide-react'
+import {
+  Bell,
+  CalendarDays,
+  CheckSquare,
+  LayoutDashboard,
+  ListTodo,
+  LogOut,
+} from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { NotificationBell } from './NotificationBell'
 
 export function Navbar() {
   const { user, signOut } = useAuth()
@@ -14,10 +22,10 @@ export function Navbar() {
 
   return (
     <header className="border-b border-slate-800 bg-slate-900/70 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-6">
           <span className="text-lg font-bold tracking-tight text-white">DayLoop</span>
-          <nav className="flex items-center gap-1">
+          <nav className="flex flex-wrap items-center gap-1">
             <NavLink to="/" end className={linkClass}>
               <CheckSquare className="h-4 w-4" />
               Today
@@ -34,10 +42,15 @@ export function Navbar() {
               <LayoutDashboard className="h-4 w-4" />
               Dashboard
             </NavLink>
+            <NavLink to="/reminders" className={linkClass}>
+              <Bell className="h-4 w-4" />
+              Reminders
+            </NavLink>
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <NotificationBell />
           <span className="hidden sm:inline text-xs text-slate-400">{user?.email}</span>
           <button
             type="button"
