@@ -12,8 +12,9 @@
         <p id="date-label" class="subtitle"></p>
       </div>
       <div class="header-actions">
-        <a id="open-app-link" target="_blank" rel="noreferrer" class="btn-ghost">Open App</a>
-        <button id="signout-btn" type="button" class="btn-ghost hidden">Sign Out</button>
+        <button id="toggle-add-btn" type="button" class="btn-accent hidden">+ Add</button>
+        <a id="open-app-link" target="_blank" rel="noreferrer" class="btn-ghost">App</a>
+        <button id="signout-btn" type="button" class="btn-ghost hidden">Out</button>
       </div>
     </header>
 
@@ -28,10 +29,37 @@
     </main>
 
     <main id="list-view" class="hidden">
+      <section id="quick-add-card" class="card quick-add hidden">
+        <div class="type-tabs">
+          <button id="tab-habit" type="button" class="tab active">New Habit</button>
+          <button id="tab-reminder" type="button" class="tab">New Reminder</button>
+        </div>
+        <form id="quick-add-form">
+          <input id="qa-title" type="text" placeholder="e.g. Read 20 mins" required />
+          <div id="qa-habit-fields" class="row">
+            <input id="qa-mins" type="number" min="1" value="30" title="Planned minutes" />
+            <input id="qa-time" type="time" title="Start time (optional)" />
+            <select id="qa-repeat">
+              <option value="daily">Daily</option>
+              <option value="once">Today only</option>
+            </select>
+          </div>
+          <label id="qa-rem-check-wrap" class="check-row">
+            <input id="qa-with-reminder" type="checkbox" checked />
+            <span>Also create reminder</span>
+          </label>
+          <div id="qa-reminder-fields" class="row hidden">
+            <input id="qa-rem-time" type="time" value="09:00" />
+          </div>
+          <p id="qa-error" class="error hidden"></p>
+          <button type="submit" class="btn-primary">Save &amp; Sync</button>
+        </form>
+      </section>
+
       <div id="summary" class="summary"></div>
       <p id="list-error" class="error hidden"></p>
       <ul id="habit-list" class="habit-list"></ul>
-      <p id="empty-state" class="empty hidden">No habits scheduled today.</p>
+      <p id="empty-state" class="empty hidden">No habits scheduled today. Click + Add above!</p>
     </main>
 
     <script type="module" src="popup.js"></script>

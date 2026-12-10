@@ -176,3 +176,70 @@ export async function updateBadge(remaining, signedIn) {
   await chrome.action.setBadgeBackgroundColor({ color: '#10b981' })
   await chrome.action.setBadgeText({ text: remaining > 0 ? String(remaining) : '' })
 }
+
+export async function createQuickHabit({
+  title,
+  plannedMinutes,
+  startTime,
+  recurrenceType,
+  addReminder,
+}) {
+  const session = await ensureFreshSession()
+  if (!session) throw new Error('Not signed in')
+
+  const todayStr = getLocalDateString()
+  const created = await supabaseFetch('/rest/v1/habits', session, {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({
+      user_id: session.user.id,
+      title,
+      planned_minutes: Number(plannedMinutes) || 30,
+      start_time: startTime || null,
+      recurrence_type: recurrenceType === 'daily' ? 'daily' : 'once',
+      start_date: todayStr,
+      end_date: recurrenceType === 'daily' ? null : todayStr,
+    }),
+  })
+
+  const habit = Array.isArray(created) ? created[0] : created
+  if (habit && addReminder) {
+    await supabaseFetch('/rest/v1/reminders', session, {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        user_id: session.user.id,
+        habit_id: habit.id,
+        title: startTime ? `${title} in 15 mins` : `Time for ${title}`,
+        offset_minutes: startTime ? 15 : null,
+        remind_time: startTime ? null : '09:00',
+        recurrence_type: 'daily',
+        channel: 'push',
+        active: true,
+      }),
+    })
+  }
+  return habit
+}
+
+export async function createQuickReminder({ title, remindTime }) {
+  const session = await ensureFreshSession()
+  if (!session) throw new Error('Not signed in')
+
+  const todayStr = getLocalDateString()
+  await supabaseFetch('/rest/v1/reminders', session, {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      user_id: session.user.id,
+      habit_id: null,
+      title,
+      remind_date: todayStr,
+      remind_time: remindTime || '09:00',
+      recurrence_type: 'once',
+      channel: 'push',
+      active: true,
+    }),
+  })
+}
+

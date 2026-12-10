@@ -1,6 +1,8 @@
 import { DAYLOOP_APP_URL } from './config.js'
 import {
   clearSession,
+  createQuickHabit,
+  createQuickReminder,
   fetchTodayChecklist,
   getLocalDateString,
   signInWithPassword,
@@ -9,6 +11,7 @@ import {
 
 const dateLabel = document.getElementById('date-label')
 const openAppLink = document.getElementById('open-app-link')
+const toggleAddBtn = document.getElementById('toggle-add-btn')
 const signoutBtn = document.getElementById('signout-btn')
 const loginView = document.getElementById('login-view')
 const listView = document.getElementById('list-view')
@@ -19,8 +22,36 @@ const summaryEl = document.getElementById('summary')
 const habitListEl = document.getElementById('habit-list')
 const emptyStateEl = document.getElementById('empty-state')
 
+const quickAddCard = document.getElementById('quick-add-card')
+const quickAddForm = document.getElementById('quick-add-form')
+const tabHabit = document.getElementById('tab-habit')
+const tabReminder = document.getElementById('tab-reminder')
+const qaTitle = document.getElementById('qa-title')
+const qaHabitFields = document.getElementById('qa-habit-fields')
+const qaRemCheckWrap = document.getElementById('qa-rem-check-wrap')
+const qaReminderFields = document.getElementById('qa-reminder-fields')
+const qaError = document.getElementById('qa-error')
+
+let addKind = 'habit'
 openAppLink.href = DAYLOOP_APP_URL
 dateLabel.textContent = getLocalDateString()
+
+function setAddKind(kind) {
+  addKind = kind
+  tabHabit.classList.toggle('active', kind === 'habit')
+  tabReminder.classList.toggle('active', kind === 'reminder')
+  qaHabitFields.classList.toggle('hidden', kind !== 'habit')
+  qaRemCheckWrap.classList.toggle('hidden', kind !== 'habit')
+  qaReminderFields.classList.toggle('hidden', kind !== 'reminder')
+  qaTitle.placeholder = kind === 'habit' ? 'e.g. Read 20 mins' : 'e.g. Call mentor'
+}
+
+tabHabit.addEventListener('click', () => setAddKind('habit'))
+tabReminder.addEventListener('click', () => setAddKind('reminder'))
+toggleAddBtn.addEventListener('click', () => {
+  quickAddCard.classList.toggle('hidden')
+  if (!quickAddCard.classList.contains('hidden')) qaTitle.focus()
+})
 
 async function render() {
   listError.classList.add('hidden')
@@ -29,12 +60,14 @@ async function render() {
   if (!session) {
     loginView.classList.remove('hidden')
     listView.classList.add('hidden')
+    toggleAddBtn.classList.add('hidden')
     signoutBtn.classList.add('hidden')
     return
   }
 
   loginView.classList.add('hidden')
   listView.classList.remove('hidden')
+  toggleAddBtn.classList.remove('hidden')
   signoutBtn.classList.remove('hidden')
 
   const logByHabit = new Map(logs.map((l) => [l.habit_id, l]))
@@ -94,6 +127,36 @@ async function render() {
     habitListEl.appendChild(li)
   }
 }
+
+quickAddForm.addEventListener('submit', async (e) => {
+  e.preventDefault()
+  qaError.classList.add('hidden')
+  const title = qaTitle.value.trim()
+  if (!title) return
+
+  try {
+    if (addKind === 'habit') {
+      await createQuickHabit({
+        title,
+        plannedMinutes: document.getElementById('qa-mins').value,
+        startTime: document.getElementById('qa-time').value,
+        recurrenceType: document.getElementById('qa-repeat').value,
+        addReminder: document.getElementById('qa-with-reminder').checked,
+      })
+    } else {
+      await createQuickReminder({
+        title,
+        remindTime: document.getElementById('qa-rem-time').value,
+      })
+    }
+    qaTitle.value = ''
+    quickAddCard.classList.add('hidden')
+    await render()
+  } catch (err) {
+    qaError.textContent = err instanceof Error ? err.message : 'Could not save'
+    qaError.classList.remove('hidden')
+  }
+})
 
 loginForm.addEventListener('submit', async (e) => {
   e.preventDefault()

@@ -4,8 +4,8 @@
 
 body {
   margin: 0;
-  width: 340px;
-  min-height: 220px;
+  width: 360px;
+  min-height: 240px;
   padding: 14px;
   background: #020617;
   color: #f8fafc;
@@ -52,11 +52,49 @@ h1 {
   background: #1e293b;
 }
 
+.btn-accent {
+  background: #10b981;
+  color: #020617;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .card {
   background: #0f172a;
   border: 1px solid #1e293b;
   border-radius: 10px;
   padding: 12px;
+}
+
+.quick-add {
+  margin-bottom: 12px;
+}
+
+.type-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.tab {
+  flex: 1;
+  border: 1px solid #334155;
+  background: #020617;
+  color: #94a3b8;
+  border-radius: 6px;
+  padding: 5px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.tab.active {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: #10b981;
+  color: #34d399;
+  font-weight: 600;
 }
 
 form {
@@ -66,14 +104,32 @@ form {
   margin-top: 8px;
 }
 
-input {
+.row {
+  display: flex;
+  gap: 6px;
+}
+
+input,
+select {
   width: 100%;
-  padding: 8px 10px;
+  padding: 7px 9px;
   border-radius: 6px;
   border: 1px solid #334155;
   background: #020617;
   color: #f8fafc;
   font-size: 12px;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.check-row input {
+  width: auto;
 }
 
 .btn-primary {
@@ -101,7 +157,7 @@ input {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 320px;
+  max-height: 290px;
   overflow-y: auto;
 }
 

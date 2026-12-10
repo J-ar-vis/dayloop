@@ -10,18 +10,22 @@ import {
 } from 'lucide-react'
 import { HabitFormModal } from '../components/HabitFormModal'
 import { Navbar } from '../components/Navbar'
+import { useAuth } from '../context/AuthContext'
 import { buildGoogleCalendarUrl, downloadIcsCalendar } from '../lib/calendarExport'
+import { seedDemoData } from '../lib/demoData'
 import { WEEKDAY_LABELS } from '../lib/recurrence'
 import { supabase } from '../lib/supabase'
 import type { Category, Habit, Reminder, Subcategory } from '../types/habit'
 
 export function HabitsPage() {
+  const { user } = useAuth()
   const [habits, setHabits] = useState<Habit[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [subcategories, setSubcategories] = useState<Subcategory[]>([])
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [showArchived, setShowArchived] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [seeding, setSeeding] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
 
@@ -138,12 +142,30 @@ export function HabitsPage() {
         {loading ? (
           <p className="mt-8 text-sm text-slate-400">Loading habits...</p>
         ) : visibleHabits.length === 0 ? (
-          <div className="mt-8 rounded-2xl border border-dashed border-slate-800 p-10 text-center">
+          <div className="mt-8 rounded-2xl border border-dashed border-slate-800 p-10 text-center space-y-4">
             <p className="text-sm text-slate-400">
               {showArchived
                 ? 'No archived habits.'
-                : 'No habits yet. Click "New Habit" to add your first one!'}
+                : 'No habits yet. Click "New Habit" to add your first one, or load sample data to preview the Dashboard!'}
             </p>
+            {!showArchived && user && (
+              <button
+                type="button"
+                disabled={seeding}
+                onClick={async () => {
+                  setSeeding(true)
+                  try {
+                    await seedDemoData(user.id, categories)
+                    await reload()
+                  } finally {
+                    setSeeding(false)
+                  }
+                }}
+                className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
+              >
+                {seeding ? 'Loading sample habits...' : 'Load 14-Day Sample Data'}
+              </button>
+            )}
           </div>
         ) : (
           <div className="mt-6 space-y-3">

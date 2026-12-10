@@ -33,6 +33,9 @@ jobs:
       - name: Run linter
         run: npm run lint
 
+      - name: Run unit tests
+        run: npm test
+
       - name: Build production bundle
        env:
         VITE_SUPABASE_URL: ${{ https://jpepebrcggascmsmckao.supabase.co }}
