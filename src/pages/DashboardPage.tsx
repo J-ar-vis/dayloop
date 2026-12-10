@@ -8,6 +8,8 @@ import {
   CartesianGrid,
   Cell,
   Legend,
+  Line,
+  LineChart,
   Pie,
   PieChart,
   ReferenceLine,
@@ -481,6 +483,104 @@ export function DashboardPage() {
               habits={filteredHabitsForHeatmap}
               logs={logs}
             />
+
+            {/* Same-Day vs. Backdated Logging Timeliness Analysis */}
+            <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-white">
+                    Logging Timeliness (Same-Day vs. Backdated Catch-Up)
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Tracks how often habits were checked off on the exact day vs. caught up later
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <span className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-emerald-300 font-medium">
+                    Same-Day: {analytics.onTimeLogPct}% ({analytics.sameDayLogs})
+                  </span>
+                  <span className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-amber-300 font-medium">
+                    Backdated: {analytics.backdatedLogs}
+                  </span>
+                  <span className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-slate-300">
+                    Avg Catch-Up Delay: {analytics.avgBackdateDelayDays}d
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                  <h3 className="text-xs font-semibold text-slate-200 mb-2">
+                    Same-Day vs. Backdated Split
+                  </h3>
+                  {analytics.timelinessSplit.length === 0 ? (
+                    <p className="py-14 text-center text-xs text-slate-500">
+                      Complete habits to measure logging timeliness.
+                    </p>
+                  ) : (
+                    <div className="h-56">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={analytics.timelinessSplit}
+                            dataKey="value"
+                            nameKey="name"
+                            innerRadius={48}
+                            outerRadius={76}
+                            paddingAngle={3}
+                          >
+                            {analytics.timelinessSplit.map((entry, idx) => (
+                              <Cell key={idx} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: '#0f172a',
+                              border: '1px solid #334155',
+                              borderRadius: '8px',
+                              fontSize: '12px',
+                            }}
+                          />
+                          <Legend wrapperStyle={{ fontSize: '12px' }} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                  <h3 className="text-xs font-semibold text-slate-200 mb-2">
+                    Same-Day Logging % Over Time
+                  </h3>
+                  <div className="h-56">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={analytics.timelinessTrend}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                        <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} />
+                        <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} unit="%" />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: '#0f172a',
+                            border: '1px solid #334155',
+                            borderRadius: '8px',
+                            fontSize: '12px',
+                          }}
+                        />
+                        <Legend wrapperStyle={{ fontSize: '12px' }} />
+                        <Line
+                          type="monotone"
+                          dataKey="sameDayPct"
+                          name="Same-Day %"
+                          stroke="#10b981"
+                          strokeWidth={2}
+                          dot={{ r: 3 }}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+            </section>
 
             {/* Category Breakdown Table with Sparklines */}
             <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 overflow-x-auto">

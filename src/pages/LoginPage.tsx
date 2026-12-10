@@ -4,7 +4,6 @@ import { Sparkles } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import { DayLoopLogo } from '../components/DayLoopLogo'
 import { useAuth } from '../context/AuthContext'
-import { useLogoVariant } from '../lib/logo'
 import { supabase } from '../lib/supabase'
 
 const HIGHLIGHTS = [
@@ -16,7 +15,6 @@ const HIGHLIGHTS = [
 
 export function LoginPage() {
   const { user } = useAuth()
-  const [logoVariant] = useLogoVariant()
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -93,7 +91,7 @@ export function LoginPage() {
           <div className="flex items-center justify-between">
             <Link to="/" className="flex items-center gap-2.5">
               <div className="animate-float">
-                <DayLoopLogo variant={logoVariant} size={32} />
+                <DayLoopLogo size={32} />
               </div>
               <span className="text-2xl font-bold tracking-tight text-white">DayLoop</span>
             </Link>

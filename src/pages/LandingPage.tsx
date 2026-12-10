@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   BarChart3,
   Bell,
   CalendarDays,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Flame,
   GraduationCap,
   Laptop,
   Lock,
   Monitor,
-  Palette,
   Puzzle,
   ShieldCheck,
   Smartphone,
@@ -23,7 +25,6 @@ import {
 import { Link } from 'react-router-dom'
 import { DayLoopLogo } from '../components/DayLoopLogo'
 import { useAuth } from '../context/AuthContext'
-import { LOGO_OPTIONS, useLogoVariant } from '../lib/logo'
 
 type OsKey = 'ios' | 'android' | 'macos' | 'windows' | 'linux' | 'extension'
 
@@ -43,27 +44,120 @@ function detectOs(): OsKey {
   return 'macos'
 }
 
+function RevealOnScroll({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true)
+          obs.disconnect()
+        }
+      },
+      { threshold: 0.12 }
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [])
+
+  return (
+    <div
+      ref={ref}
+      className={`transition-all duration-700 ${
+        visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+      }`}
+    >
+      {children}
+    </div>
+  )
+}
+
 const MARQUEE_ITEMS = [
   'Checkbox-First Today Flow',
   'Expected vs. Achieved Hours',
   '80% Target Trend Line',
   'GitHub-Style Green Heatmap',
+  'Same-Day vs. Backdated Analysis',
   'Skip With Reason (Zero Guilt)',
   'iPhone · iPad · Android · Mac · Windows · Linux',
-  'Chrome Extension + Live Badge',
+  'Chrome Extension + Quick Add',
   'Apple Reminders Sync',
-  'Google Calendar .ics Alarms',
   '100% Free Forever ($0)',
+]
+
+const DEMO_SCENES = [
+  {
+    name: 'Weekly Sprint',
+    badge: '88% · On Track',
+    hours: '38.5 / 44.0 hrs',
+    consistency: '86%',
+    streak: '14 days',
+    windowInsight: '91% morning',
+    bars: [
+      { d: 'Mon', p: 82, a: 78 },
+      { d: 'Tue', p: 90, a: 86 },
+      { d: 'Wed', p: 75, a: 75 },
+      { d: 'Thu', p: 85, a: 64 },
+      { d: 'Fri', p: 80, a: 78 },
+      { d: 'Sat', p: 65, a: 60 },
+      { d: 'Sun', p: 52, a: 50 },
+    ],
+    curve: 'M0 78 L38 56 L76 42 L114 48 L152 26 L190 20 L228 24 L260 14',
+    split: '📚 Learning 44% · 💪 Fitness 34% · 🧘 Mind 22%',
+  },
+  {
+    name: 'Monthly Deep-Dive',
+    badge: '92% · Ahead of Target',
+    hours: '148.0 / 160.0 hrs',
+    consistency: '92%',
+    streak: '21 days',
+    windowInsight: '94% morning',
+    bars: [
+      { d: 'W1', p: 78, a: 74 },
+      { d: 'W2', p: 84, a: 82 },
+      { d: 'W3', p: 88, a: 86 },
+      { d: 'W4', p: 92, a: 90 },
+      { d: 'Mon', p: 72, a: 70 },
+      { d: 'Wed', p: 80, a: 78 },
+      { d: 'Fri', p: 86, a: 84 },
+    ],
+    curve: 'M0 84 L38 68 L76 52 L114 38 L152 32 L190 22 L228 16 L260 12',
+    split: '💼 Career 40% · 📚 Learning 38% · 💪 Fitness 22%',
+  },
+  {
+    name: 'Placement Push',
+    badge: '84% · On Track',
+    hours: '52.0 / 62.0 hrs',
+    consistency: '84%',
+    streak: '11 days',
+    windowInsight: '89% morning',
+    bars: [
+      { d: 'Mon', p: 88, a: 80 },
+      { d: 'Tue', p: 88, a: 88 },
+      { d: 'Wed', p: 76, a: 62 },
+      { d: 'Thu', p: 90, a: 84 },
+      { d: 'Fri', p: 84, a: 78 },
+      { d: 'Sat', p: 92, a: 88 },
+      { d: 'Sun', p: 60, a: 55 },
+    ],
+    curve: 'M0 68 L38 50 L76 60 L114 36 L152 30 L190 24 L228 18 L260 16',
+    split: '📚 DSA 48% · 💼 Projects 32% · ❤️ Health 20%',
+  },
 ]
 
 const STUDENT_POSTERS = [
   {
     name: 'Arjun S.',
-    role: 'B.Tech CS · Placement Prep',
+    role: 'B.Tech CS · Placement & DSA Prep',
     score: '89%',
     streak: '18d streak',
     hours: '46.5 hrs / month',
-    accent: 'from-emerald-500/20 to-sky-500/10',
+    onTime: '94% same-day ticks',
+    accent: 'from-emerald-500/25 to-sky-500/15',
     habits: [
       { label: 'DSA Practice (90m)', pct: 92, color: 'bg-emerald-400' },
       { label: 'System Design (45m)', pct: 85, color: 'bg-sky-400' },
@@ -77,7 +171,8 @@ const STUDENT_POSTERS = [
     score: '93%',
     streak: '24d streak',
     hours: '74.0 hrs / month',
-    accent: 'from-violet-500/20 to-emerald-500/10',
+    onTime: '97% same-day ticks',
+    accent: 'from-violet-500/25 to-emerald-500/15',
     habits: [
       { label: 'Core Revision (120m)', pct: 95, color: 'bg-emerald-400' },
       { label: 'Mock Tests (60m)', pct: 100, color: 'bg-violet-400' },
@@ -87,25 +182,27 @@ const STUDENT_POSTERS = [
   },
   {
     name: 'Rohan K.',
-    role: 'Data Analyst · Career & Fitness',
+    role: 'Data Analyst · Portfolio & Fitness',
     score: '84%',
     streak: '14d streak',
     hours: '38.2 hrs / month',
-    accent: 'from-amber-500/20 to-emerald-500/10',
+    onTime: '88% same-day ticks',
+    accent: 'from-amber-500/25 to-emerald-500/15',
     habits: [
       { label: 'SQL & Portfolio (60m)', pct: 88, color: 'bg-emerald-400' },
       { label: '5K Running (35m)', pct: 80, color: 'bg-sky-400' },
       { label: 'Non-Fiction Reading', pct: 75, color: 'bg-amber-400' },
     ],
-    insight: 'Logged 94% of planned weekly hours with Sunday reflection exports.',
+    insight: 'Logged 94% of planned weekly hours with Sunday CSV reflection exports.',
   },
 ]
 
 export function LandingPage() {
   const { user } = useAuth()
-  const [logoVariant, setLogoVariant] = useLogoVariant()
   const [activeOs, setActiveOs] = useState<OsKey>(() => detectOs())
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [sceneIdx, setSceneIdx] = useState(0)
+  const [posterIdx, setPosterIdx] = useState(0)
   const [liveTick, setLiveTick] = useState(true)
   const baseUrl = import.meta.env.BASE_URL
 
@@ -115,10 +212,22 @@ export function LandingPage() {
       setInstallPrompt(e as BeforeInstallPromptEvent)
     }
     window.addEventListener('beforeinstallprompt', onPrompt)
-    const timer = setInterval(() => setLiveTick((v) => !v), 2600)
+
+    const heroTimer = setInterval(() => setLiveTick((v) => !v), 2600)
+    const sceneTimer = setInterval(
+      () => setSceneIdx((i) => (i + 1) % DEMO_SCENES.length),
+      3500
+    )
+    const posterTimer = setInterval(
+      () => setPosterIdx((i) => (i + 1) % STUDENT_POSTERS.length),
+      4200
+    )
+
     return () => {
       window.removeEventListener('beforeinstallprompt', onPrompt)
-      clearInterval(timer)
+      clearInterval(heroTimer)
+      clearInterval(sceneTimer)
+      clearInterval(posterTimer)
     }
   }, [])
 
@@ -128,6 +237,9 @@ export function LandingPage() {
     await installPrompt.userChoice
     setInstallPrompt(null)
   }
+
+  const scene = DEMO_SCENES[sceneIdx]
+  const featuredPoster = STUDENT_POSTERS[posterIdx]
 
   const osTabs: { key: OsKey; label: string; icon: typeof Smartphone }[] = [
     { key: 'ios', label: 'iPhone & iPad', icon: Tablet },
@@ -144,14 +256,14 @@ export function LandingPage() {
       <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5">
           <Link to="/" className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-white">
-            <DayLoopLogo variant={logoVariant} size={30} />
+            <DayLoopLogo size={30} />
             DayLoop
           </Link>
 
-          <nav className="hidden md:flex items-center gap-5 text-xs font-medium text-slate-300">
-            <a href="#dashboard-preview" className="hover:text-emerald-400">Dashboard</a>
+          <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-300">
+            <a href="#dashboard-preview" className="hover:text-emerald-400">Live Demo</a>
             <a href="#posters" className="hover:text-emerald-400">Student Stories</a>
-            <a href="#logos" className="hover:text-emerald-400">Logos</a>
+            <a href="#features" className="hover:text-emerald-400">Features</a>
             <a href="#compare" className="hover:text-emerald-400">Compare</a>
             <a href="#downloads" className="hover:text-emerald-400">Downloads</a>
           </nav>
@@ -184,11 +296,11 @@ export function LandingPage() {
         </div>
       </header>
 
-      {/* Hero Section with Animated Background Glow */}
+      {/* Hero Section */}
       <section className="relative mx-auto max-w-6xl px-4 pt-12 pb-16 sm:pt-20 sm:pb-20">
         <div
           aria-hidden="true"
-          className="animate-glow pointer-events-none absolute -top-20 right-10 h-72 w-72 rounded-full bg-emerald-500/15 blur-3xl"
+          className="animate-glow pointer-events-none absolute -top-20 right-10 h-72 w-72 rounded-full bg-emerald-500/20 blur-3xl"
         />
 
         <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
@@ -243,7 +355,7 @@ export function LandingPage() {
             <div className="animate-float rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div>
-                  <p className="text-xs font-semibold text-white">Today&apos;s Loop (Live Preview)</p>
+                  <p className="text-xs font-semibold text-white">Today&apos;s Loop (Live Sync)</p>
                   <p className="text-[11px] text-slate-400">
                     Expected 3.5 hrs · Achieved {liveTick ? '3.5' : '3.0'} hrs
                   </p>
@@ -309,265 +421,297 @@ export function LandingPage() {
         </div>
       </div>
 
-      {/* Analytical Dashboard Showcase + Benefits */}
-      <section id="dashboard-preview" className="mx-auto max-w-6xl px-4 py-16 space-y-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-              The Star Feature
-            </span>
-            <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-white">
-              Analytical Dashboard Preview &amp; What You Gain
-            </h2>
-            <p className="mt-2 text-sm text-slate-400 max-w-2xl">
-              Stop guessing whether you&apos;re consistent. See planned vs. achieved hours, 80%
-              benchmarks, category time splits, and year-round green squares at a glance.
-            </p>
-          </div>
-          <Link
-            to={user ? '/dashboard' : '/login'}
-            className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
-          >
-            Try Live Dashboard →
-          </Link>
-        </div>
-
-        {/* Visual Dashboard Mockup Frame */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-6">
-          {/* Top KPI strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {[
-              { label: 'Expected vs. Achieved', val: '38.5 / 44.0 hrs', sub: '88% · On Track' },
-              { label: 'Consistency Score', val: '86%', sub: '54 done · 4 skipped' },
-              { label: '100% Day Streak', val: '14 days', sub: 'Longest: 21 days' },
-              { label: 'Best Morning Window', val: '91%', sub: 'vs. 58% evening' },
-            ].map((kpi) => (
-              <div key={kpi.label} className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-                <p className="text-[11px] text-slate-400">{kpi.label}</p>
-                <p className="mt-1 text-lg font-bold text-white">{kpi.val}</p>
-                <p className="text-[11px] text-emerald-400">{kpi.sub}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Visual Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {/* Expected vs Achieved Bars */}
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
-              <p className="text-xs font-semibold text-white mb-3">
-                Expected vs. Achieved (Weekly Hours)
-              </p>
-              <div className="flex items-end justify-between gap-2 h-32 pt-4">
-                {[
-                  { d: 'Mon', p: 80, a: 76 },
-                  { d: 'Tue', p: 90, a: 84 },
-                  { d: 'Wed', p: 75, a: 75 },
-                  { d: 'Thu', p: 85, a: 62 },
-                  { d: 'Fri', p: 80, a: 78 },
-                  { d: 'Sat', p: 65, a: 60 },
-                  { d: 'Sun', p: 50, a: 48 },
-                ].map((b) => (
-                  <div key={b.d} className="flex flex-1 flex-col items-center gap-1 h-full justify-end">
-                    <div className="flex items-end gap-0.5 w-full justify-center h-full">
-                      <div
-                        className="w-2 rounded-t bg-slate-700"
-                        style={{ height: `${b.p}%` }}
-                        title="Planned"
-                      />
-                      <div
-                        className="w-2 rounded-t bg-emerald-400 transition-all duration-700"
-                        style={{ height: `${b.a}%` }}
-                        title="Achieved"
-                      />
-                    </div>
-                    <span className="text-[10px] text-slate-500">{b.d}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* 80% Target Line Graph */}
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
-              <p className="text-xs font-semibold text-white flex items-center gap-1.5 mb-2">
-                <TrendingUp className="h-3.5 w-3.5 text-emerald-400" />
-                Completion % vs. 80% Target
-              </p>
-              <svg viewBox="0 0 260 110" className="w-full h-32">
-                <line x1="0" y1="30" x2="260" y2="30" stroke="#f59e0b" strokeDasharray="4 4" strokeWidth="1.5" />
-                <text x="195" y="24" fill="#f59e0b" fontSize="9">Target 80%</text>
-                <path
-                  d="M0 78 L38 56 L76 42 L114 48 L152 26 L190 20 L228 24 L260 14"
-                  fill="none"
-                  stroke="#10b981"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M0 78 L38 56 L76 42 L114 48 L152 26 L190 20 L228 24 L260 14 L260 110 L0 110 Z"
-                  fill="#10b981"
-                  fillOpacity="0.14"
-                />
-              </svg>
-            </div>
-
-            {/* Category Split + Green Heatmap */}
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-3">
-              <p className="text-xs font-semibold text-white">Green-Square Consistency &amp; Split</p>
-              <div className="grid grid-cols-13 gap-1">
-                {Array.from({ length: 52 }, (_, i) => {
-                  const tones = [
-                    'bg-emerald-400',
-                    'bg-emerald-500',
-                    'bg-emerald-700',
-                    'bg-emerald-400',
-                    'bg-emerald-900',
-                    'bg-slate-800',
-                  ]
-                  return (
-                    <span
-                      key={i}
-                      className={`h-2.5 rounded-[2px] ${tones[(i * 7 + (liveTick ? 1 : 0)) % tones.length]}`}
-                    />
-                  )
-                })}
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                <span>📚 Learning 44%</span>
-                <span>💪 Fitness 34%</span>
-                <span>🧘 Mind 22%</span>
-              </div>
-            </div>
-          </div>
-
-          {/* What Benefit Users Get */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
-            {[
-              ['Spot Drop-Off Times', 'See if morning habits beat evening ones so you reschedule smarter.'],
-              ['Measure Real Hours', 'Planned vs. actual minutes prevent over-scheduling your week.'],
-              ['No Streak Burnout', 'Mark sick/travel days as Skipped with reason instead of failing.'],
-              ['Zero Lock-In', 'Download raw logs to CSV or schedules to .ics anytime for free.'],
-            ].map(([title, body]) => (
-              <div key={title} className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
-                <p className="text-xs font-semibold text-emerald-300">{title}</p>
-                <p className="mt-1 text-[11px] text-slate-400">{body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Student & Learner Posters */}
-      <section id="posters" className="border-t border-slate-800/80 bg-slate-900/30 py-16">
-        <div className="mx-auto max-w-6xl px-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Live Running Analytical Dashboard Showcase */}
+      <RevealOnScroll>
+        <section id="dashboard-preview" className="mx-auto max-w-6xl px-4 py-16 space-y-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                <GraduationCap className="h-4 w-4" />
-                Illustrative Student &amp; Builder Posters
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+                Live Running Dashboard Demo
               </span>
               <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-white">
-                How regular learners analyze their habits
+                Watch your consistency turn into clarity
               </h2>
+              <p className="mt-2 text-sm text-slate-400 max-w-2xl">
+                Auto-cycles every 3.5 seconds across Weekly, Monthly &amp; Sprint analytics—or click
+                any tab below to inspect live.
+              </p>
             </div>
-            <span className="text-[11px] text-slate-500">
-              Example habit profiles showing real DayLoop analytics patterns
-            </span>
+
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 p-1 text-xs">
+              {DEMO_SCENES.map((s, idx) => (
+                <button
+                  key={s.name}
+                  type="button"
+                  onClick={() => setSceneIdx(idx)}
+                  className={`rounded-lg px-3 py-1.5 font-medium transition cursor-pointer ${
+                    sceneIdx === idx
+                      ? 'bg-emerald-500 text-slate-950 font-semibold'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-            {STUDENT_POSTERS.map((p) => (
-              <article
-                key={p.name}
-                className={`rounded-2xl border border-slate-800 bg-gradient-to-br ${p.accent} p-[1px] shadow-xl transition hover:-translate-y-1`}
-              >
-                <div className="h-full rounded-2xl bg-slate-950/95 p-5 flex flex-col justify-between space-y-5">
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-base font-bold text-white">{p.name}</h3>
-                        <p className="text-xs text-slate-400">{p.role}</p>
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-6">
+            {/* Live KPI strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { label: 'Expected vs. Achieved', val: scene.hours, sub: scene.badge },
+                { label: 'Consistency Score', val: scene.consistency, sub: 'Live pace metric' },
+                { label: '100% Day Streak', val: scene.streak, sub: 'Auto-calculated' },
+                { label: 'Peak Window Insight', val: scene.windowInsight, sub: 'vs. evening drop' },
+              ].map((kpi) => (
+                <div
+                  key={kpi.label}
+                  className="rounded-xl border border-slate-800 bg-slate-950 p-3.5 transition-all duration-500"
+                >
+                  <p className="text-[11px] text-slate-400">{kpi.label}</p>
+                  <p className="mt-1 text-lg font-bold text-white">{kpi.val}</p>
+                  <p className="text-[11px] text-emerald-400">{kpi.sub}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Running Charts Row */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              {/* Animated Grouped Bars */}
+              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                <p className="text-xs font-semibold text-white mb-3">
+                  Expected vs. Achieved ({scene.name})
+                </p>
+                <div className="flex items-end justify-between gap-2 h-32 pt-4">
+                  {scene.bars.map((b) => (
+                    <div
+                      key={b.d}
+                      className="flex flex-1 flex-col items-center gap-1 h-full justify-end"
+                    >
+                      <div className="flex items-end gap-0.5 w-full justify-center h-full">
+                        <div
+                          className="w-2 rounded-t bg-slate-700 transition-all duration-700"
+                          style={{ height: `${b.p}%` }}
+                        />
+                        <div
+                          className="w-2 rounded-t bg-emerald-400 transition-all duration-700"
+                          style={{ height: `${b.a}%` }}
+                        />
                       </div>
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-300">
-                        {p.score}
-                      </span>
+                      <span className="text-[10px] text-slate-500">{b.d}</span>
                     </div>
+                  ))}
+                </div>
+              </div>
 
-                    <div className="mt-3 flex items-center gap-3 text-[11px] text-slate-300">
-                      <span className="inline-flex items-center gap-1 text-amber-300">
-                        <Flame className="h-3.5 w-3.5" /> {p.streak}
-                      </span>
-                      <span>· {p.hours}</span>
-                    </div>
+              {/* Animated Trend Curve */}
+              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                <p className="text-xs font-semibold text-white flex items-center gap-1.5 mb-2">
+                  <TrendingUp className="h-3.5 w-3.5 text-emerald-400" />
+                  Completion % vs. 80% Target
+                </p>
+                <svg viewBox="0 0 260 110" className="w-full h-32">
+                  <line
+                    x1="0"
+                    y1="30"
+                    x2="260"
+                    y2="30"
+                    stroke="#f59e0b"
+                    strokeDasharray="4 4"
+                    strokeWidth="1.5"
+                  />
+                  <text x="195" y="24" fill="#f59e0b" fontSize="9">
+                    Target 80%
+                  </text>
+                  <path
+                    d={scene.curve}
+                    fill="none"
+                    stroke="#10b981"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    className="transition-all duration-700"
+                  />
+                  <path
+                    d={`${scene.curve} L260 110 L0 110 Z`}
+                    fill="#10b981"
+                    fillOpacity="0.14"
+                    className="transition-all duration-700"
+                  />
+                </svg>
+              </div>
 
-                    <div className="mt-4 space-y-2.5">
-                      {p.habits.map((h) => (
-                        <div key={h.label}>
-                          <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-                            <span>{h.label}</span>
-                            <span>{h.pct}%</span>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                            <div className={`h-full rounded-full ${h.color}`} style={{ width: `${h.pct}%` }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+              {/* Animated Green Heatmap & Split */}
+              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-3">
+                <p className="text-xs font-semibold text-white">Green-Square Consistency &amp; Split</p>
+                <div className="grid grid-cols-13 gap-1">
+                  {Array.from({ length: 52 }, (_, i) => {
+                    const tones = [
+                      'bg-emerald-400',
+                      'bg-emerald-500',
+                      'bg-emerald-700',
+                      'bg-emerald-400',
+                      'bg-emerald-900',
+                      'bg-slate-800',
+                    ]
+                    return (
+                      <span
+                        key={i}
+                        className={`h-2.5 rounded-[2px] transition-colors duration-700 ${
+                          tones[(i * 7 + sceneIdx) % tones.length]
+                        }`}
+                      />
+                    )
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-300 pt-1">{scene.split}</p>
+              </div>
+            </div>
+
+            {/* Benefits Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+              {[
+                ['Spot Drop-Off Times', 'See morning vs. evening completion rates automatically.'],
+                ['Track Backdated Catch-Ups', 'Measure same-day discipline vs. late checkbox ticks.'],
+                ['No Streak Burnout', 'Mark rest/travel days as Skipped with reason, guilt-free.'],
+                ['Start Free in 10 Seconds', 'No credit card, unlimited habits, CSV & .ics exports.'],
+              ].map(([title, body]) => (
+                <div key={title} className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
+                  <p className="text-xs font-semibold text-emerald-300">{title}</p>
+                  <p className="mt-1 text-[11px] text-slate-400">{body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </RevealOnScroll>
+
+      {/* Auto-Rotating Student & Builder Showcase */}
+      <RevealOnScroll>
+        <section id="posters" className="border-t border-slate-800/80 bg-slate-900/30 py-16">
+          <div className="mx-auto max-w-6xl px-4 space-y-8">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                  <GraduationCap className="h-4 w-4" />
+                  Illustrative Student &amp; Builder Spotlight
+                </span>
+                <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-white">
+                  Built for people who measure their days
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPosterIdx((i) => (i - 1 + STUDENT_POSTERS.length) % STUDENT_POSTERS.length)
+                  }
+                  aria-label="Previous spotlight"
+                  className="rounded-lg border border-slate-700 p-2 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <div className="flex gap-1.5">
+                  {STUDENT_POSTERS.map((p, idx) => (
+                    <button
+                      key={p.name}
+                      type="button"
+                      onClick={() => setPosterIdx(idx)}
+                      aria-label={`View ${p.name}`}
+                      className={`h-2 rounded-full transition-all cursor-pointer ${
+                        posterIdx === idx ? 'w-6 bg-emerald-400' : 'w-2 bg-slate-700'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPosterIdx((i) => (i + 1) % STUDENT_POSTERS.length)}
+                  aria-label="Next spotlight"
+                  className="rounded-lg border border-slate-700 p-2 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Active Spotlight Banner (auto-scrolls every 4.2s) */}
+            <div
+              className={`rounded-2xl border border-slate-800 bg-gradient-to-br ${featuredPoster.accent} p-[1px] shadow-2xl transition-all duration-700`}
+            >
+              <div className="rounded-2xl bg-slate-950/95 p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                <div className="lg:col-span-5 space-y-3">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+                    <Flame className="h-3.5 w-3.5 text-amber-400" />
+                    {featuredPoster.streak} · {featuredPoster.hours}
                   </div>
-
-                  <p className="rounded-xl border border-slate-800 bg-slate-900 p-3 text-[11px] text-slate-300">
-                    <strong className="text-emerald-400">Insight:</strong> {p.insight}
+                  <h3 className="text-2xl font-bold text-white">{featuredPoster.name}</h3>
+                  <p className="text-sm text-slate-400">{featuredPoster.role}</p>
+                  <p className="text-xs text-emerald-300 font-medium">{featuredPoster.onTime}</p>
+                  <p className="rounded-xl border border-slate-800 bg-slate-900 p-3 text-xs text-slate-300">
+                    <strong className="text-emerald-400">Auto-Insight:</strong>{' '}
+                    {featuredPoster.insight}
                   </p>
                 </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      {/* Interactive DayLoop Logo Options */}
-      <section id="logos" className="mx-auto max-w-6xl px-4 py-16">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-              <Palette className="h-4 w-4" />
-              Logo Studio
-            </span>
-            <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-white">
-              Choose your DayLoop logo
-            </h2>
-            <p className="mt-1 text-xs sm:text-sm text-slate-400">
-              Click any of the 5 logos below to preview it live in your header, login page, and app
-              bar—then tell me your favorite number!
-            </p>
-          </div>
-        </div>
+                <div className="lg:col-span-7 space-y-3">
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span>Habit Consistency Breakdown</span>
+                    <span className="text-sm font-bold text-emerald-400">
+                      {featuredPoster.score} Overall
+                    </span>
+                  </div>
+                  {featuredPoster.habits.map((h) => (
+                    <div
+                      key={h.label}
+                      className="rounded-xl border border-slate-800 bg-slate-900 p-3.5"
+                    >
+                      <div className="flex justify-between text-xs text-slate-200 mb-1.5">
+                        <span className="font-medium">{h.label}</span>
+                        <span className="font-semibold text-emerald-300">{h.pct}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${h.color} transition-all duration-700`}
+                          style={{ width: `${h.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
 
-        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          {LOGO_OPTIONS.map((opt) => {
-            const selected = logoVariant === opt.id
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setLogoVariant(opt.id)}
-                className={`flex flex-col items-center text-center rounded-2xl border p-5 transition cursor-pointer ${
-                  selected
-                    ? 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/40'
-                    : 'border-slate-800 bg-slate-900 hover:border-slate-600'
-                }`}
-              >
-                <DayLoopLogo variant={opt.id} size={48} />
-                <span className="mt-3 text-xs font-semibold text-white">{opt.name}</span>
-                <span className="mt-1 text-[11px] text-slate-400">{opt.tagline}</span>
-              </button>
-            )
-          })}
-        </div>
-      </section>
+            {/* Compact 3-Card Grid below */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {STUDENT_POSTERS.map((p, idx) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => setPosterIdx(idx)}
+                  className={`text-left rounded-xl border p-4 transition cursor-pointer ${
+                    posterIdx === idx
+                      ? 'border-emerald-500/60 bg-slate-900'
+                      : 'border-slate-800 bg-slate-950 hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-white">{p.name}</span>
+                    <span className="text-xs font-semibold text-emerald-400">{p.score}</span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-400">{p.role}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      </RevealOnScroll>
 
       {/* Core Features Grid */}
-      <section id="features" className="border-t border-slate-800/80 bg-slate-900/30 py-16">
-        <div className="mx-auto max-w-6xl px-4">
+      <RevealOnScroll>
+        <section id="features" className="mx-auto max-w-6xl px-4 py-16">
           <h2 className="text-2xl sm:text-3xl font-bold text-white">
             Built for daily speed &amp; deep analytics
           </h2>
@@ -576,12 +720,12 @@ export function LandingPage() {
               {
                 icon: CheckCircle2,
                 title: 'Checkbox-First Today Flow',
-                desc: 'Optimistic updates save in milliseconds. Log actual minutes, quick notes, or "Skip with reason" when life happens.',
+                desc: 'Optimistic updates save in milliseconds. Past days stay editable for catch-up; future dates stay locked against accidental ticks.',
               },
               {
                 icon: BarChart3,
                 title: 'Expected vs. Achieved Analytics',
-                desc: 'Daily, Weekly, Monthly, Yearly & Custom views with grouped bar charts, 80% target trend lines, donuts, and sparklines.',
+                desc: 'Daily, Weekly, Monthly, Yearly & Custom views with grouped bar charts, 80% target trend lines, donuts, and same-day vs. backdated analysis.',
               },
               {
                 icon: Flame,
@@ -606,7 +750,7 @@ export function LandingPage() {
             ].map((f) => (
               <div
                 key={f.title}
-                className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-2.5"
+                className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-2.5 transition hover:border-emerald-500/40"
               >
                 <f.icon className="h-5 w-5 text-emerald-400" />
                 <h3 className="text-base font-semibold text-white">{f.title}</h3>
@@ -614,48 +758,52 @@ export function LandingPage() {
               </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+      </RevealOnScroll>
 
       {/* Market Comparison */}
-      <section id="compare" className="mx-auto max-w-6xl px-4 py-16">
-        <h2 className="text-2xl sm:text-3xl font-bold text-white">
-          How DayLoop compares to alternatives
-        </h2>
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="border-b border-slate-800 text-slate-400">
-              <tr>
-                <th className="p-4">Capability</th>
-                <th className="p-4 text-emerald-400 font-bold">DayLoop</th>
-                <th className="p-4">Typical Freemium Trackers</th>
-                <th className="p-4">Generic To-Do Apps</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/70">
-              {[
-                ['Unlimited Habits & Charts', 'Free forever ($0)', 'Paywalled ($4–$10/mo)', 'Manual setup'],
-                ['Expected vs. Actual Time', 'Built-in + Target Line', 'Rare / Pro-only', 'Not supported'],
-                ['Skip with Reason (No Guilt)', 'Yes (separate status)', 'Breaks streak', 'Not tracked'],
-                ['GitHub-Style Heatmap', 'Full year interactive', 'Paid tier', 'No'],
-                ['Cross-OS + Chrome Extension', 'All 6 OSes + MV3 popup', 'Often iOS/Android only', 'Limited analytics'],
-                ['CSV & .ics Data Export', '1-click free anytime', 'Locked behind Pro', 'Limited'],
-              ].map(([cap, dl, freemium, todo]) => (
-                <tr key={cap}>
-                  <td className="p-4 font-medium text-white">{cap}</td>
-                  <td className="p-4 text-emerald-300 font-medium">{dl}</td>
-                  <td className="p-4 text-slate-400">{freemium}</td>
-                  <td className="p-4 text-slate-400">{todo}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <RevealOnScroll>
+        <section id="compare" className="border-t border-slate-800/80 bg-slate-900/30 py-16">
+          <div className="mx-auto max-w-6xl px-4">
+            <h2 className="text-2xl sm:text-3xl font-bold text-white">
+              How DayLoop compares to alternatives
+            </h2>
+            <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="border-b border-slate-800 text-slate-400">
+                  <tr>
+                    <th className="p-4">Capability</th>
+                    <th className="p-4 text-emerald-400 font-bold">DayLoop</th>
+                    <th className="p-4">Typical Freemium Trackers</th>
+                    <th className="p-4">Generic To-Do Apps</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {[
+                    ['Unlimited Habits & Charts', 'Free forever ($0)', 'Paywalled ($4–$10/mo)', 'Manual setup'],
+                    ['Expected vs. Actual Time', 'Built-in + Target Line', 'Rare / Pro-only', 'Not supported'],
+                    ['Same-Day vs. Backdated Tracking', 'Dedicated Pie + Line charts', 'Not tracked', 'Not tracked'],
+                    ['Skip with Reason (No Guilt)', 'Yes (separate status)', 'Breaks streak', 'Not tracked'],
+                    ['Cross-OS + Chrome Extension', 'All 6 OSes + MV3 popup', 'Often iOS/Android only', 'Limited analytics'],
+                    ['CSV & .ics Data Export', '1-click free anytime', 'Locked behind Pro', 'Limited'],
+                  ].map(([cap, dl, freemium, todo]) => (
+                    <tr key={cap}>
+                      <td className="p-4 font-medium text-white">{cap}</td>
+                      <td className="p-4 text-emerald-300 font-medium">{dl}</td>
+                      <td className="p-4 text-slate-400">{freemium}</td>
+                      <td className="p-4 text-slate-400">{todo}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </RevealOnScroll>
 
       {/* Cross-Device Sync & OS Downloads Hub */}
-      <section id="downloads" className="border-t border-slate-800/80 bg-slate-900/30 py-16">
-        <div className="mx-auto max-w-6xl px-4">
+      <RevealOnScroll>
+        <section id="downloads" className="mx-auto max-w-6xl px-4 py-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold text-white">
@@ -822,6 +970,27 @@ export function LandingPage() {
                 </ol>
               </div>
             )}
+          </div>
+        </section>
+      </RevealOnScroll>
+
+      {/* Final Tempting CTA */}
+      <section className="mx-auto max-w-4xl px-4 pb-16">
+        <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/15 via-slate-900 to-slate-950 p-8 sm:p-10 text-center space-y-4">
+          <h2 className="text-2xl sm:text-3xl font-bold text-white">
+            Ready to build your most consistent year?
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
+            Join free in 10 seconds, load 14 days of sample analytics or create your own routine,
+            and stay synced across every device you own.
+          </p>
+          <div className="pt-2">
+            <Link
+              to={user ? '/today' : '/login'}
+              className="inline-block rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+            >
+              {user ? 'Open My Dashboard →' : 'Create Free Account Now →'}
+            </Link>
           </div>
         </div>
       </section>

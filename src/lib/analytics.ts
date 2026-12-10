@@ -52,6 +52,12 @@ export interface DashboardAnalytics {
   longestStreak: number
   habitStreaks: HabitStreakRow[]
   insights: string[]
+  sameDayLogs: number
+  backdatedLogs: number
+  onTimeLogPct: number
+  avgBackdateDelayDays: number
+  timelinessSplit: { name: string; value: number; color: string }[]
+  timelinessTrend: { label: string; sameDayPct: number; backdatedCount: number }[]
 }
 
 export function enumerateDates(startStr: string, endStr: string): string[] {
@@ -167,7 +173,13 @@ export function computeAnalytics(params: {
     achievedMins: number
     scheduled: number
     completed: number
+    sameDay: number
+    backdated: number
   }[] = []
+
+  let sameDayLogs = 0
+  let backdatedLogs = 0
+  let backdateDelaySum = 0
 
   const catTotals = new Map<
     string,
@@ -184,6 +196,8 @@ export function computeAnalytics(params: {
     let dayAchieved = 0
     let dayScheduled = 0
     let dayCompleted = 0
+    let daySameDay = 0
+    let dayBackdated = 0
     const catDayMap = new Map<string, { scheduled: number; completed: number }>()
 
     for (const h of filteredHabits) {
@@ -216,6 +230,28 @@ export function computeAnalytics(params: {
         completedHabits += 1
         achievedMinutes += mins
         catEntry.completed += 1
+
+        if (log.completed_at) {
+          const completedLocal = getLocalDateString(new Date(log.completed_at))
+          if (completedLocal > d) {
+            dayBackdated += 1
+            backdatedLogs += 1
+            const diffDays = Math.max(
+              1,
+              Math.round(
+                (parseLocalDate(completedLocal).getTime() - parseLocalDate(d).getTime()) /
+                  86400000
+              )
+            )
+            backdateDelaySum += diffDays
+          } else {
+            daySameDay += 1
+            sameDayLogs += 1
+          }
+        } else {
+          daySameDay += 1
+          sameDayLogs += 1
+        }
         if (isToDate) {
           completedToDate += 1
           if (startHour !== null) {
@@ -260,24 +296,45 @@ export function computeAnalytics(params: {
       achievedMins: dayAchieved,
       scheduled: dayScheduled,
       completed: dayCompleted,
+      sameDay: daySameDay,
+      backdated: dayBackdated,
     })
   }
 
   // Group into monthly buckets if range > 45 days so charts stay readable
   const trendSeries: TrendPoint[] = []
+  const timelinessTrend: { label: string; sameDayPct: number; backdatedCount: number }[] = []
   if (dayRows.length > 45) {
     const monthBuckets = new Map<
       string,
-      { label: string; planned: number; achieved: number; scheduled: number; completed: number }
+      {
+        label: string
+        planned: number
+        achieved: number
+        scheduled: number
+        completed: number
+        sameDay: number
+        backdated: number
+      }
     >()
     for (const r of dayRows) {
       const ym = r.date.slice(0, 7)
       const label = parseLocalDate(`${ym}-01`).toLocaleDateString('en-IN', { month: 'short' })
-      const b = monthBuckets.get(ym) ?? { label, planned: 0, achieved: 0, scheduled: 0, completed: 0 }
+      const b = monthBuckets.get(ym) ?? {
+        label,
+        planned: 0,
+        achieved: 0,
+        scheduled: 0,
+        completed: 0,
+        sameDay: 0,
+        backdated: 0,
+      }
       b.planned += r.plannedMins
       b.achieved += r.achievedMins
       b.scheduled += r.scheduled
       b.completed += r.completed
+      b.sameDay += r.sameDay
+      b.backdated += r.backdated
       monthBuckets.set(ym, b)
     }
     for (const b of monthBuckets.values()) {
@@ -286,6 +343,12 @@ export function computeAnalytics(params: {
         plannedHours: Number((b.planned / 60).toFixed(1)),
         achievedHours: Number((b.achieved / 60).toFixed(1)),
         completionPct: b.scheduled > 0 ? Math.round((b.completed / b.scheduled) * 100) : 0,
+      })
+      const totalLogged = b.sameDay + b.backdated
+      timelinessTrend.push({
+        label: b.label,
+        sameDayPct: totalLogged > 0 ? Math.round((b.sameDay / totalLogged) * 100) : 100,
+        backdatedCount: b.backdated,
       })
     }
   } else {
@@ -299,6 +362,12 @@ export function computeAnalytics(params: {
         plannedHours: Number((r.plannedMins / 60).toFixed(1)),
         achievedHours: Number((r.achievedMins / 60).toFixed(1)),
         completionPct: r.scheduled > 0 ? Math.round((r.completed / r.scheduled) * 100) : 0,
+      })
+      const totalLogged = r.sameDay + r.backdated
+      timelinessTrend.push({
+        label,
+        sameDayPct: totalLogged > 0 ? Math.round((r.sameDay / totalLogged) * 100) : 100,
+        backdatedCount: r.backdated,
       })
     }
   }
@@ -409,6 +478,22 @@ export function computeAnalytics(params: {
     )
   }
 
+  const totalTimedLogs = sameDayLogs + backdatedLogs
+  const onTimeLogPct =
+    totalTimedLogs > 0 ? Math.round((sameDayLogs / totalTimedLogs) * 100) : 100
+  const avgBackdateDelayDays =
+    backdatedLogs > 0 ? Number((backdateDelaySum / backdatedLogs).toFixed(1)) : 0
+  const timelinessSplit = [
+    { name: 'Same-Day Logged', value: sameDayLogs, color: '#10b981' },
+    { name: 'Backdated (Catch-Up)', value: backdatedLogs, color: '#f59e0b' },
+  ].filter((s) => s.value > 0)
+
+  if (backdatedLogs > 0) {
+    insights.push(
+      `${backdatedLogs} of ${totalTimedLogs} completed habits were ticked on a later day (avg ${avgBackdateDelayDays}d catch-up delay).`
+    )
+  }
+
   return {
     expectedMinutes,
     achievedMinutes,
@@ -427,6 +512,12 @@ export function computeAnalytics(params: {
     longestStreak: overallStreaks.longestStreak,
     habitStreaks,
     insights,
+    sameDayLogs,
+    backdatedLogs,
+    onTimeLogPct,
+    avgBackdateDelayDays,
+    timelinessSplit,
+    timelinessTrend,
   }
 }
 

@@ -9,12 +9,13 @@ import {
   ListTodo,
   LogOut,
   Moon,
+  Shield,
   Sun,
   WifiOff,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { useLogoVariant } from '../lib/logo'
+import { isDeveloperEmail } from '../lib/admin'
 import { DayLoopLogo } from './DayLoopLogo'
 import { NotificationBell } from './NotificationBell'
 
@@ -25,7 +26,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function Navbar() {
   const { user, signOut } = useAuth()
-  const [logoVariant] = useLogoVariant()
+  const isDev = isDeveloperEmail(user?.email)
   const [theme, setTheme] = useState<'dark' | 'light'>(() =>
     localStorage.getItem('dayloop-theme') === 'light' ? 'light' : 'dark'
   )
@@ -90,7 +91,7 @@ export function Navbar() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-6">
             <NavLink to="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-white">
-              <DayLoopLogo variant={logoVariant} size={26} />
+              <DayLoopLogo size={26} />
               DayLoop
             </NavLink>
             <nav aria-label="Main navigation" className="hidden md:flex items-center gap-1">
@@ -118,6 +119,12 @@ export function Navbar() {
                 <Info className="h-4 w-4" />
                 Apps
               </NavLink>
+              {isDev && (
+                <NavLink to="/dev" className={linkClass}>
+                  <Shield className="h-4 w-4" />
+                  Dev
+                </NavLink>
+              )}
             </nav>
           </div>
 

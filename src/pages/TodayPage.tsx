@@ -77,6 +77,8 @@ export function TodayPage() {
   const catMap = new Map(categories.map((c) => [c.id, c]))
   const logByHabit = new Map(logs.map((l) => [l.habit_id, l]))
   const scheduled = habits.filter((h) => isHabitScheduledOnDate(h, selectedDate))
+  const isFuture = selectedDate > todayStr
+  const isPast = selectedDate < todayStr
 
   const completedCount = scheduled.filter(
     (h) => logByHabit.get(h.id)?.status === 'completed'
@@ -90,7 +92,7 @@ export function TodayPage() {
   const pct = scheduled.length > 0 ? Math.round((completedCount / scheduled.length) * 100) : 0
 
   const toggleCheck = async (habit: Habit) => {
-    if (!user) return
+    if (!user || isFuture) return
     setErrorMsg(null)
     const existing = logByHabit.get(habit.id)
     const prevLogs = logs
@@ -153,6 +155,7 @@ export function TodayPage() {
   }
 
   const openDetails = (habit: Habit) => {
+    if (isFuture) return
     const existing = logByHabit.get(habit.id)
     setSkippingHabitId(null)
     setEditingHabitId(editingHabitId === habit.id ? null : habit.id)
@@ -161,7 +164,7 @@ export function TodayPage() {
   }
 
   const saveDetails = async (habit: Habit) => {
-    if (!user) return
+    if (!user || isFuture) return
     setErrorMsg(null)
     const mins = Math.max(0, Number(draftMinutes) || 0)
     const { data, error } = await supabase
@@ -193,7 +196,7 @@ export function TodayPage() {
   }
 
   const saveSkip = async (habit: Habit) => {
-    if (!user) return
+    if (!user || isFuture) return
     setErrorMsg(null)
     const { data, error } = await supabase
       .from('habit_logs')
@@ -288,6 +291,18 @@ export function TodayPage() {
           </div>
         </section>
 
+        {isFuture && (
+          <p className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-xs text-sky-300">
+            Future date preview only — you can check off habits on Today or past days, not future dates.
+          </p>
+        )}
+
+        {isPast && (
+          <p className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-300">
+            Viewing a past day — ticks logged today for this date are tracked as backdated catch-up logs in your Dashboard.
+          </p>
+        )}
+
         {errorMsg && (
           <p className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
             {errorMsg}
@@ -330,12 +345,16 @@ export function TodayPage() {
                     <div className="flex items-start gap-3">
                       <button
                         type="button"
+                        disabled={isFuture}
                         onClick={() => toggleCheck(h)}
                         aria-label={`Mark ${h.title} complete`}
-                        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition cursor-pointer ${
-                          isDone
-                            ? 'border-emerald-500 bg-emerald-500 text-slate-950'
-                            : 'border-slate-600 bg-slate-950 hover:border-emerald-400'
+                        title={isFuture ? 'Cannot check off future dates' : 'Toggle complete'}
+                        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition ${
+                          isFuture
+                            ? 'border-slate-800 bg-slate-950 opacity-40 cursor-not-allowed'
+                            : isDone
+                              ? 'border-emerald-500 bg-emerald-500 text-slate-950 cursor-pointer'
+                              : 'border-slate-600 bg-slate-950 hover:border-emerald-400 cursor-pointer'
                         }`}
                       >
                         {isDone && <Check className="h-4 w-4 stroke-[3]" />}
@@ -374,28 +393,30 @@ export function TodayPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openDetails(h)}
-                        title="Log actual minutes & note"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 cursor-pointer"
-                      >
-                        <Clock className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingHabitId(null)
-                          setSkippingHabitId(skippingHabitId === h.id ? null : h.id)
-                          setSkipReason(log?.skip_reason ?? '')
-                        }}
-                        title="Skip with reason"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-amber-300 cursor-pointer"
-                      >
-                        <SkipForward className="h-4 w-4" />
-                      </button>
-                    </div>
+                    {!isFuture && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openDetails(h)}
+                          title="Log actual minutes & note"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 cursor-pointer"
+                        >
+                          <Clock className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingHabitId(null)
+                            setSkippingHabitId(skippingHabitId === h.id ? null : h.id)
+                            setSkipReason(log?.skip_reason ?? '')
+                          }}
+                          title="Skip with reason"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-amber-300 cursor-pointer"
+                        >
+                          <SkipForward className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {editingHabitId === h.id && (

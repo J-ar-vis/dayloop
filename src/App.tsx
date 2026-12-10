@@ -18,6 +18,9 @@ const DashboardPage = lazy(() =>
 const RemindersPage = lazy(() =>
   import('./pages/RemindersPage').then((m) => ({ default: m.RemindersPage }))
 )
+const DevMetricsPage = lazy(() =>
+  import('./pages/DevMetricsPage').then((m) => ({ default: m.DevMetricsPage }))
+)
 
 function PageFallback() {
   return (
@@ -80,6 +83,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <RemindersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dev"
+              element={
+                <ProtectedRoute>
+                  <DevMetricsPage />
                 </ProtectedRoute>
               }
             />

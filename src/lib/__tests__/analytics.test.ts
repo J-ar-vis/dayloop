@@ -70,7 +70,7 @@ describe('computeAnalytics', () => {
         actual_minutes: 30,
         note: null,
         skip_reason: null,
-        completed_at: '2026-12-01T21:30:00Z',
+        completed_at: '2026-12-01T16:00:00Z',
       },
       {
         id: 'l-3',
@@ -114,11 +114,44 @@ describe('computeAnalytics', () => {
     expect(result.achievedMinutes).toBe(150)
     expect(result.completionPct).toBe(75)
     expect(result.longestStreak).toBe(1)
+    expect(result.sameDayLogs).toBe(3)
+    expect(result.backdatedLogs).toBe(0)
+    expect(result.onTimeLogPct).toBe(100)
     expect(
       result.insights.some((line) =>
         line.includes('100% of morning habits (before 12 PM) vs 50%')
       )
     ).toBe(true)
+  })
+
+  it('detects backdated catch-up logs and computes delay days', () => {
+    const lateLogs: HabitLog[] = [
+      {
+        id: 'l-late',
+        user_id: 'u-1',
+        habit_id: 'h-gym',
+        log_date: '2026-12-01',
+        status: 'completed',
+        actual_minutes: 60,
+        note: null,
+        skip_reason: null,
+        completed_at: '2026-12-03T10:00:00Z', // 2 days after 2026-12-01
+      },
+    ]
+    const result = computeAnalytics({
+      habits,
+      categories,
+      logs: lateLogs,
+      startStr: '2026-12-01',
+      endStr: '2026-12-01',
+      todayStr: '2026-12-03',
+      categoryFilter: 'all',
+      habitFilter: 'all',
+    })
+    expect(result.sameDayLogs).toBe(0)
+    expect(result.backdatedLogs).toBe(1)
+    expect(result.onTimeLogPct).toBe(0)
+    expect(result.avgBackdateDelayDays).toBe(2)
   })
 })
 
