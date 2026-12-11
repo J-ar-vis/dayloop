@@ -127,3 +127,22 @@ export function useAuth() {
   }
   return ctx
 }
+
+export function StaticAuthProvider({ children }: { children: ReactNode }) {
+  return (
+    <AuthContext.Provider
+      value={{
+        session: null,
+        user: null,
+        loading: false,
+        isPasswordRecovery: false,
+        authError: null,
+        clearAuthError: () => {},
+        clearPasswordRecovery: () => {},
+        signOut: async () => {},
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  )
+}

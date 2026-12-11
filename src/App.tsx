@@ -1,11 +1,13 @@
 import { Suspense, lazy } from 'react'
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { AppLayout } from './components/AppLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { SeoHead } from './components/SeoHead'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { idbPersister, queryClient } from './lib/queryClient'
 import {
+  LazyAboutPage,
   LazyCalendarPage,
   LazyDashboardPage,
   LazyDevMetricsPage,
@@ -52,12 +54,13 @@ function App() {
       persistOptions={{ persister: idbPersister, maxAge: 24 * 60 * 60 * 1000 }}
     >
       <AuthProvider>
-        <HashRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
+          <SeoHead />
           <Suspense fallback={<PageFallback />}>
             <Routes>
               <Route path="/" element={<HomeGate />} />
               <Route path="/downloads" element={<LandingPage />} />
-              <Route path="/about" element={<LandingPage />} />
+              <Route path="/about" element={<LazyAboutPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/forgot-password" element={<LazyForgotPasswordPage />} />
               <Route path="/reset-password" element={<LazyResetPasswordPage />} />
@@ -79,7 +82,7 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
-        </HashRouter>
+        </BrowserRouter>
       </AuthProvider>
     </PersistQueryClientProvider>
   )

@@ -7,11 +7,48 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#020617" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>DayLoop — Checkbox-First Daily Habit Tracker &amp; Analytics</title>
     <meta
       name="description"
-      content="DayLoop — Checkbox-first daily habit tracker with analytics, streaks, heatmaps, and reminders."
+      content="Track daily habits in one tap, measure expected vs. achieved hours, skip guilt-free, and visualize consistency with a GitHub-style green heatmap."
     />
-    <title>DayLoop — Daily Habit Tracker</title>
+    <link rel="canonical" href="https://j-ar-vis.github.io/dayloop/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DayLoop" />
+    <meta property="og:title" content="DayLoop — Checkbox-First Daily Habit Tracker &amp; Analytics" />
+    <meta
+      property="og:description"
+      content="Track daily habits in one tap, measure expected vs. achieved hours, skip guilt-free, and visualize consistency with a GitHub-style green heatmap."
+    />
+    <meta property="og:url" content="https://j-ar-vis.github.io/dayloop/" />
+    <meta property="og:image" content="https://j-ar-vis.github.io/dayloop/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DayLoop — Checkbox-First Daily Habit Tracker &amp; Analytics" />
+    <meta
+      name="twitter:description"
+      content="Track daily habits in one tap, measure expected vs. achieved hours, skip guilt-free, and visualize consistency with a GitHub-style green heatmap."
+    />
+    <meta name="twitter:image" content="https://j-ar-vis.github.io/dayloop/og-image.png" />
+    <script>
+      // Restore deep-linked BrowserRouter path from GitHub Pages 404 redirect before React boots
+      (function (l) {
+        if (l.search[1] === '/') {
+          var decoded = l.search
+            .slice(1)
+            .split('&')
+            .map(function (s) {
+              return s.replace(/~and~/g, '&');
+            });
+          window.history.replaceState(
+            null,
+            null,
+            l.pathname.slice(0, -1) + decoded[0] + (decoded[1] ? '?' + decoded.slice(1).join('&') : '') + l.hash
+          );
+        }
+      })(window.location);
+    </script>
   </head>
   <body>
     <div id="root"></div>

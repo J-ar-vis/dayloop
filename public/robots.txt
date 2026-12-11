@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /dayloop/
+Allow: /dayloop/about
+Allow: /dayloop/downloads
+Disallow: /dayloop/auth/callback
+Disallow: /dayloop/reset-password
+Disallow: /dayloop/dev
+
+Sitemap: https://j-ar-vis.github.io/dayloop/sitemap.xml

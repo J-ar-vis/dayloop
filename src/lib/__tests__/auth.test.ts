@@ -17,7 +17,7 @@ describe('Phase 2 auth helpers', () => {
     )
     expect(getAppBaseUrl('http://localhost:5173', '/')).toBe('http://localhost:5173/')
     expect(getAuthRedirectUrl('/reset-password', 'https://j-ar-vis.github.io', '/dayloop/')).toBe(
-      'https://j-ar-vis.github.io/dayloop/#/reset-password'
+      'https://j-ar-vis.github.io/dayloop/reset-password'
     )
   })
 
@@ -126,7 +126,7 @@ describe('Phase 2 auth helpers', () => {
       redirectTo: getAuthRedirectUrl('/reset-password', 'https://j-ar-vis.github.io', '/dayloop/'),
     })
     expect(mockAuth.resetPasswordForEmail).toHaveBeenCalledWith('user@example.com', {
-      redirectTo: 'https://j-ar-vis.github.io/dayloop/#/reset-password',
+      redirectTo: 'https://j-ar-vis.github.io/dayloop/reset-password',
     })
 
     await mockAuth.updateUser({ password: 'NewPassword99' })

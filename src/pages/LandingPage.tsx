@@ -46,7 +46,9 @@ function detectOs(): OsKey {
 
 function RevealOnScroll({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
+  const [visible, setVisible] = useState(
+    () => typeof window === 'undefined' || typeof IntersectionObserver === 'undefined'
+  )
 
   useEffect(() => {
     const el = ref.current
@@ -266,6 +268,7 @@ export function LandingPage() {
             <a href="#features" className="hover:text-emerald-400">Features</a>
             <a href="#compare" className="hover:text-emerald-400">Compare</a>
             <a href="#downloads" className="hover:text-emerald-400">Downloads</a>
+            <Link to="/about" className="hover:text-emerald-400">About</Link>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -996,7 +999,11 @@ export function LandingPage() {
       </section>
 
       <footer className="border-t border-slate-800/80 py-8 text-center text-xs text-slate-500">
-        DayLoop · Built by Raju · Open Source on{' '}
+        DayLoop · Built for consistent builders ·{' '}
+        <Link to="/about" className="text-slate-300 hover:underline">
+          About &amp; Privacy
+        </Link>
+        {' · '}
         <a
           href="https://github.com/J-ar-vis/dayloop"
           target="_blank"
@@ -1004,6 +1011,15 @@ export function LandingPage() {
           className="text-slate-300 hover:underline"
         >
           GitHub
+        </a>
+        {' · '}
+        <a
+          href="https://github.com/J-ar-vis/dayloop/issues/new"
+          target="_blank"
+          rel="noreferrer"
+          className="text-slate-300 hover:underline"
+        >
+          Feedback
         </a>
       </footer>
     </div>

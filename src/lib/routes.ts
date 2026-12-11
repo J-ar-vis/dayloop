@@ -1,5 +1,6 @@
 import { lazy } from 'react'
 
+export const loadAboutPage = () => import('../pages/AboutPage')
 export const loadTodayPage = () => import('../pages/TodayPage')
 export const loadHabitsPage = () => import('../pages/HabitsPage')
 export const loadCalendarPage = () => import('../pages/CalendarPage')
@@ -8,6 +9,10 @@ export const loadRemindersPage = () => import('../pages/RemindersPage')
 export const loadDevMetricsPage = () => import('../pages/DevMetricsPage')
 export const loadForgotPasswordPage = () => import('../pages/ForgotPasswordPage')
 export const loadResetPasswordPage = () => import('../pages/ResetPasswordPage')
+
+export const LazyAboutPage = lazy(() =>
+  loadAboutPage().then((m) => ({ default: m.AboutPage }))
+)
 
 export const LazyTodayPage = lazy(() =>
   loadTodayPage().then((m) => ({ default: m.TodayPage }))

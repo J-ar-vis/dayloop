@@ -2,13 +2,14 @@
   "name": "DayLoop — Daily Habit Tracker",
   "short_name": "DayLoop",
   "description": "Checkbox-first daily habit tracker and analytics engine.",
-  "start_url": ".",
+  "start_url": "/dayloop/",
+  "scope": "/dayloop/",
   "display": "standalone",
   "background_color": "#020617",
   "theme_color": "#020617",
   "icons": [
     {
-      "src": "icon.svg",
+      "src": "/dayloop/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

@@ -31,14 +31,14 @@ export function getAppBaseUrl(
 }
 
 export function getAuthRedirectUrl(
-  hashRoute?: string,
+  routePath?: string,
   origin?: string,
   baseUrl?: string
 ): string {
   const base = getAppBaseUrl(origin, baseUrl)
-  if (!hashRoute) return base
-  const cleanRoute = hashRoute.startsWith('/') ? hashRoute : `/${hashRoute}`
-  return `${base}#${cleanRoute}`
+  if (!routePath) return base
+  const cleanRoute = routePath.replace(/^\/+/, '')
+  return `${base}${cleanRoute}`
 }
 
 export function parseAuthRedirectParams(href: string): ParsedAuthUrl {

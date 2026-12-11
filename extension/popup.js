@@ -37,7 +37,7 @@ const qaError = document.getElementById('qa-error')
 
 let addKind = 'habit'
 openAppLink.href = DAYLOOP_APP_URL
-forgotLink.href = `${DAYLOOP_APP_URL}#/forgot-password`
+forgotLink.href = `${DAYLOOP_APP_URL}forgot-password`
 dateLabel.textContent = getLocalDateString()
 
 function setAddKind(kind) {
