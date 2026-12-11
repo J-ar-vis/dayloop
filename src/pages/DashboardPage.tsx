@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Download, Flame, Sparkles, TrendingUp } from 'lucide-react'
 import {
   Area,
@@ -19,8 +19,8 @@ import {
   YAxis,
 } from 'recharts'
 import { HeatmapCalendar } from '../components/HeatmapCalendar'
-import { Navbar } from '../components/Navbar'
-import { useFocusRefresh } from '../hooks/useFocusRefresh'
+import { DashboardSkeleton } from '../components/Skeletons'
+import { useCategories, useHabits, useLogs } from '../hooks/useDayLoopData'
 import {
   computeAnalytics,
   exportLogsToCsv,
@@ -28,8 +28,6 @@ import {
 } from '../lib/analytics'
 import type { DashboardPeriod } from '../lib/analytics'
 import { formatFriendlyDate, getLocalDateString, getMonthBounds } from '../lib/dates'
-import { supabase } from '../lib/supabase'
-import type { Category, Habit, HabitLog } from '../types/habit'
 
 function MiniSparkline({ values, color }: { values: number[]; color: string }) {
   if (values.length < 2) {
@@ -55,18 +53,13 @@ function MiniSparkline({ values, color }: { values: number[]; color: string }) {
 export function DashboardPage() {
   const todayStr = getLocalDateString()
   const monthBounds = getMonthBounds(todayStr)
-  const currentYear = new Date().getFullYear()
+  const currentYear = Number(todayStr.slice(0, 4))
 
   const [period, setPeriod] = useState<DashboardPeriod>('monthly')
   const [customStart, setCustomStart] = useState(monthBounds.start)
   const [customEnd, setCustomEnd] = useState(todayStr)
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [habitFilter, setHabitFilter] = useState('all')
-
-  const [habits, setHabits] = useState<Habit[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [logs, setLogs] = useState<HabitLog[]>([])
-  const [loading, setLoading] = useState(true)
 
   const { startStr, endStr } = getDateRangeForPeriod(
     period,
@@ -78,46 +71,14 @@ export function DashboardPage() {
   const fetchStart = startStr < `${currentYear}-01-01` ? startStr : `${currentYear}-01-01`
   const fetchEnd = endStr > `${currentYear}-12-31` ? endStr : `${currentYear}-12-31`
 
-  const fetchDashboard = useCallback(async () => {
-    const [habRes, catRes, logRes] = await Promise.all([
-      supabase.from('habits').select('*').order('created_at'),
-      supabase.from('categories').select('*').order('sort_order'),
-      supabase
-        .from('habit_logs')
-        .select('*')
-        .gte('log_date', fetchStart)
-        .lte('log_date', fetchEnd),
-    ])
-    return {
-      habits: habRes.data ?? [],
-      categories: catRes.data ?? [],
-      logs: logRes.data ?? [],
-    }
-  }, [fetchStart, fetchEnd])
+  const habitsQ = useHabits()
+  const categoriesQ = useCategories()
+  const logsQ = useLogs(fetchStart, fetchEnd)
 
-  useEffect(() => {
-    let cancelled = false
-    fetchDashboard().then((data) => {
-      if (cancelled) return
-      setHabits(data.habits)
-      setCategories(data.categories)
-      setLogs(data.logs)
-      setLoading(false)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [fetchDashboard])
-
-  useFocusRefresh(
-    useCallback(() => {
-      fetchDashboard().then((data) => {
-        setHabits(data.habits)
-        setCategories(data.categories)
-        setLogs(data.logs)
-      })
-    }, [fetchDashboard])
-  )
+  const habits = useMemo(() => habitsQ.data ?? [], [habitsQ.data])
+  const categories = useMemo(() => categoriesQ.data ?? [], [categoriesQ.data])
+  const logs = useMemo(() => logsQ.data ?? [], [logsQ.data])
+  const loading = (habitsQ.isLoading && !habitsQ.data) || (logsQ.isLoading && !logsQ.data)
 
   const analytics = useMemo(
     () =>
@@ -147,26 +108,32 @@ export function DashboardPage() {
     behind: { label: 'Behind Pace', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40' },
   }[analytics.paceStatus]
 
-  const timePieData = analytics.categoryStats
-    .filter((c) => c.achievedMinutes > 0)
-    .map((c) => ({
-      name: `${c.icon} ${c.name}`,
-      value: Number((c.achievedMinutes / 60).toFixed(2)),
-      color: c.color,
-    }))
+  const timePieData = useMemo(
+    () =>
+      analytics.categoryStats
+        .filter((c) => c.achievedMinutes > 0)
+        .map((c) => ({
+          name: `${c.icon} ${c.name}`,
+          value: Number((c.achievedMinutes / 60).toFixed(2)),
+          color: c.color,
+        })),
+    [analytics.categoryStats]
+  )
 
-  const filteredHabitsForHeatmap = habits.filter((h) => {
-    if (categoryFilter !== 'all' && (h.category_id ?? 'uncategorized') !== categoryFilter) {
-      return false
-    }
-    if (habitFilter !== 'all' && h.id !== habitFilter) return false
-    return true
-  })
+  const filteredHabitsForHeatmap = useMemo(
+    () =>
+      habits.filter((h) => {
+        if (categoryFilter !== 'all' && (h.category_id ?? 'uncategorized') !== categoryFilter) {
+          return false
+        }
+        if (habitFilter !== 'all' && h.id !== habitFilter) return false
+        return true
+      }),
+    [habits, categoryFilter, habitFilter]
+  )
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
+    <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
         {/* Header + Filters */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -265,7 +232,7 @@ export function DashboardPage() {
         </section>
 
         {loading ? (
-          <p className="text-sm text-slate-400">Crunching your habit analytics...</p>
+          <DashboardSkeleton />
         ) : (
           <>
             {/* KPI Row */}
@@ -675,6 +642,5 @@ export function DashboardPage() {
           </>
         )}
       </main>
-    </div>
   )
 }

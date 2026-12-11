@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { HeatmapCalendar } from '../components/HeatmapCalendar'
-import { Navbar } from '../components/Navbar'
+import { GridSkeleton } from '../components/Skeletons'
+import { useCategories, useHabits, useLogs } from '../hooks/useDayLoopData'
 import {
   formatFriendlyDate,
   formatMonthTitle,
@@ -10,23 +11,16 @@ import {
   getLocalDateString,
 } from '../lib/dates'
 import { isHabitScheduledOnDate } from '../lib/recurrence'
-import { supabase } from '../lib/supabase'
-import type { Category, Habit, HabitLog } from '../types/habit'
 
 const DAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export function CalendarPage() {
   const todayStr = getLocalDateString()
-  const now = new Date()
+  const now = useMemo(() => new Date(), [])
   const [viewMode, setViewMode] = useState<'month' | 'heatmap'>('month')
   const [year, setYear] = useState(now.getFullYear())
   const [month0, setMonth0] = useState(now.getMonth())
   const [selectedDay, setSelectedDay] = useState(todayStr)
-
-  const [habits, setHabits] = useState<Habit[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [logs, setLogs] = useState<HabitLog[]>([])
-  const [loading, setLoading] = useState(true)
 
   const rangeStart =
     viewMode === 'heatmap'
@@ -37,58 +31,55 @@ export function CalendarPage() {
       ? `${year}-12-31`
       : getLocalDateString(new Date(year, month0 + 1, 0))
 
-  useEffect(() => {
-    let cancelled = false
-    Promise.all([
-      supabase.from('habits').select('*').order('start_time'),
-      supabase.from('categories').select('*').order('sort_order'),
-      supabase
-        .from('habit_logs')
-        .select('*')
-        .gte('log_date', rangeStart)
-        .lte('log_date', rangeEnd),
-    ]).then(([habRes, catRes, logRes]) => {
-      if (cancelled) return
-      setHabits(habRes.data ?? [])
-      setCategories(catRes.data ?? [])
-      setLogs(logRes.data ?? [])
-      setLoading(false)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [rangeStart, rangeEnd])
+  const habitsQ = useHabits()
+  const categoriesQ = useCategories()
+  const logsQ = useLogs(rangeStart, rangeEnd)
 
-  const catMap = new Map(categories.map((c) => [c.id, c]))
-  const logMap = new Map(logs.map((l) => [`${l.habit_id}_${l.log_date}`, l]))
-  const cells = getCalendarGridDays(year, month0)
+  const habits = useMemo(() => habitsQ.data ?? [], [habitsQ.data])
+  const categories = useMemo(() => categoriesQ.data ?? [], [categoriesQ.data])
+  const logs = useMemo(() => logsQ.data ?? [], [logsQ.data])
+  const loading = (habitsQ.isLoading && !habitsQ.data) || (logsQ.isLoading && !logsQ.data)
 
-  const getDaySummary = (dateStr: string) => {
-    const scheduled = habits.filter((h) => {
-      const hasLog = logMap.has(`${h.id}_${dateStr}`)
-      if (h.archived && !hasLog) return false
-      return isHabitScheduledOnDate(h, dateStr)
-    })
-    let completed = 0
-    let skipped = 0
-    for (const h of scheduled) {
-      const log = logMap.get(`${h.id}_${dateStr}`)
-      if (log?.status === 'completed') completed += 1
-      else if (log?.status === 'skipped') skipped += 1
-    }
-    return { scheduled, completed, skipped }
-  }
+  const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const logMap = useMemo(
+    () => new Map(logs.map((l) => [`${l.habit_id}_${l.log_date}`, l])),
+    [logs]
+  )
+  const cells = useMemo(() => getCalendarGridDays(year, month0), [year, month0])
 
-  const monthTotals = cells.reduce(
-    (acc, cell) => {
-      if (!cell) return acc
-      const s = getDaySummary(cell)
-      acc.scheduled += s.scheduled.length
-      acc.completed += s.completed
-      acc.skipped += s.skipped
-      return acc
+  const getDaySummary = useCallback(
+    (dateStr: string) => {
+      const scheduled = habits.filter((h) => {
+        const hasLog = logMap.has(`${h.id}_${dateStr}`)
+        if (h.archived && !hasLog) return false
+        return isHabitScheduledOnDate(h, dateStr)
+      })
+      let completed = 0
+      let skipped = 0
+      for (const h of scheduled) {
+        const log = logMap.get(`${h.id}_${dateStr}`)
+        if (log?.status === 'completed') completed += 1
+        else if (log?.status === 'skipped') skipped += 1
+      }
+      return { scheduled, completed, skipped }
     },
-    { scheduled: 0, completed: 0, skipped: 0 }
+    [habits, logMap]
+  )
+
+  const monthTotals = useMemo(
+    () =>
+      cells.reduce(
+        (acc, cell) => {
+          if (!cell) return acc
+          const s = getDaySummary(cell)
+          acc.scheduled += s.scheduled.length
+          acc.completed += s.completed
+          acc.skipped += s.skipped
+          return acc
+        },
+        { scheduled: 0, completed: 0, skipped: 0 }
+      ),
+    [cells, getDaySummary]
   )
 
   const monthPct =
@@ -97,7 +88,6 @@ export function CalendarPage() {
       : 0
 
   const shiftPeriod = (delta: number) => {
-    setLoading(true)
     if (viewMode === 'heatmap') {
       setYear((y) => y + delta)
       return
@@ -108,12 +98,13 @@ export function CalendarPage() {
     setSelectedDay(getLocalDateString(d))
   }
 
-  const selectedSummary = getDaySummary(selectedDay)
+  const selectedSummary = useMemo(
+    () => getDaySummary(selectedDay),
+    [getDaySummary, selectedDay]
+  )
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <Navbar />
-      <main className="mx-auto max-w-5xl px-4 py-8">
+    <main className="mx-auto max-w-5xl px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">
@@ -138,7 +129,6 @@ export function CalendarPage() {
                 type="button"
                 onClick={() => {
                   if (viewMode !== 'month') {
-                    setLoading(true)
                     setViewMode('month')
                   }
                 }}
@@ -152,7 +142,6 @@ export function CalendarPage() {
                 type="button"
                 onClick={() => {
                   if (viewMode !== 'heatmap') {
-                    setLoading(true)
                     setViewMode('heatmap')
                   }
                 }}
@@ -176,7 +165,6 @@ export function CalendarPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setLoading(true)
                   setYear(now.getFullYear())
                   setMonth0(now.getMonth())
                   setSelectedDay(todayStr)
@@ -198,7 +186,9 @@ export function CalendarPage() {
         </div>
 
         {loading ? (
-          <p className="mt-8 text-sm text-slate-400">Loading calendar...</p>
+          <div className="mt-6">
+            <GridSkeleton rows={6} />
+          </div>
         ) : viewMode === 'heatmap' ? (
           <div className="mt-6">
             <HeatmapCalendar
@@ -359,6 +349,5 @@ export function CalendarPage() {
           )}
         </section>
       </main>
-    </div>
   )
 }

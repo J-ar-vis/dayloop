@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
   ArchiveRestore,
@@ -9,80 +10,83 @@ import {
   Trash2,
 } from 'lucide-react'
 import { HabitFormModal } from '../components/HabitFormModal'
-import { Navbar } from '../components/Navbar'
+import { GridSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
+import {
+  queryKeys,
+  useCategories,
+  useHabits,
+  useReminders,
+  useSubcategories,
+} from '../hooks/useDayLoopData'
 import { buildGoogleCalendarUrl, downloadIcsCalendar } from '../lib/calendarExport'
 import { seedDemoData } from '../lib/demoData'
 import { WEEKDAY_LABELS } from '../lib/recurrence'
 import { supabase } from '../lib/supabase'
-import type { Category, Habit, Reminder, Subcategory } from '../types/habit'
+import type { Category, Habit } from '../types/habit'
 
 export function HabitsPage() {
   const { user } = useAuth()
-  const [habits, setHabits] = useState<Habit[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [subcategories, setSubcategories] = useState<Subcategory[]>([])
-  const [reminders, setReminders] = useState<Reminder[]>([])
+  const qc = useQueryClient()
+  const userId = user?.id ?? ''
+
+  const habitsQ = useHabits()
+  const categoriesQ = useCategories()
+  const subcategoriesQ = useSubcategories()
+  const remindersQ = useReminders()
+
   const [showArchived, setShowArchived] = useState(false)
-  const [loading, setLoading] = useState(true)
   const [seeding, setSeeding] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
 
-  const fetchAll = useCallback(async () => {
-    const [habRes, catRes, subRes, remRes] = await Promise.all([
-      supabase.from('habits').select('*').order('created_at', { ascending: false }),
-      supabase.from('categories').select('*').order('sort_order'),
-      supabase.from('subcategories').select('*').order('name'),
-      supabase.from('reminders').select('*').eq('active', true),
-    ])
-    return {
-      habits: habRes.data ?? [],
-      categories: catRes.data ?? [],
-      subcategories: subRes.data ?? [],
-      reminders: remRes.data ?? [],
-    }
-  }, [])
+  const habits = useMemo(
+    () =>
+      [...(habitsQ.data ?? [])].sort((a, b) =>
+        b.created_at.localeCompare(a.created_at)
+      ),
+    [habitsQ.data]
+  )
+  const categories = useMemo(() => categoriesQ.data ?? [], [categoriesQ.data])
+  const subcategories = useMemo(() => subcategoriesQ.data ?? [], [subcategoriesQ.data])
+  const reminders = useMemo(
+    () => (remindersQ.data ?? []).filter((r) => r.active),
+    [remindersQ.data]
+  )
+  const loading = habitsQ.isLoading && !habitsQ.data
 
-  const reload = async () => {
-    const data = await fetchAll()
-    setHabits(data.habits)
-    setCategories(data.categories)
-    setSubcategories(data.subcategories)
-    setReminders(data.reminders)
+  const invalidateAll = async () => {
+    if (!userId) return
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: queryKeys.habits(userId) }),
+      qc.invalidateQueries({ queryKey: queryKeys.categories(userId) }),
+      qc.invalidateQueries({ queryKey: queryKeys.subcategories(userId) }),
+      qc.invalidateQueries({ queryKey: queryKeys.reminders(userId) }),
+      qc.invalidateQueries({ queryKey: queryKeys.logsPrefix(userId) }),
+    ])
   }
 
-  useEffect(() => {
-    let cancelled = false
-    fetchAll().then((data) => {
-      if (cancelled) return
-      setHabits(data.habits)
-      setCategories(data.categories)
-      setSubcategories(data.subcategories)
-      setReminders(data.reminders)
-      setLoading(false)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [fetchAll])
-
-  const catMap = new Map(categories.map((c) => [c.id, c]))
-  const subMap = new Map(subcategories.map((s) => [s.id, s]))
-  const visibleHabits = habits.filter((h) => h.archived === showArchived)
+  const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const subMap = useMemo(() => new Map(subcategories.map((s) => [s.id, s])), [subcategories])
+  const visibleHabits = useMemo(
+    () => habits.filter((h) => h.archived === showArchived),
+    [habits, showArchived]
+  )
 
   const toggleArchive = async (habit: Habit) => {
     await supabase
       .from('habits')
       .update({ archived: !habit.archived })
       .eq('id', habit.id)
-    await reload()
+    if (userId) {
+      await qc.invalidateQueries({ queryKey: queryKeys.habits(userId) })
+    }
   }
 
   const deleteHabit = async (habit: Habit) => {
     if (!window.confirm(`Delete "${habit.title}" and all its logs?`)) return
     await supabase.from('habits').delete().eq('id', habit.id)
-    await reload()
+    await invalidateAll()
   }
 
   const formatSchedule = (h: Habit) => {
@@ -98,8 +102,7 @@ export function HabitsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <Navbar />
+    <>
       <main className="mx-auto max-w-4xl px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -140,7 +143,9 @@ export function HabitsPage() {
         </div>
 
         {loading ? (
-          <p className="mt-8 text-sm text-slate-400">Loading habits...</p>
+          <div className="mt-6">
+            <GridSkeleton rows={4} />
+          </div>
         ) : visibleHabits.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-dashed border-slate-800 p-10 text-center space-y-4">
             <p className="text-sm text-slate-400">
@@ -156,7 +161,7 @@ export function HabitsPage() {
                   setSeeding(true)
                   try {
                     await seedDemoData(user.id, categories)
-                    await reload()
+                    await invalidateAll()
                   } finally {
                     setSeeding(false)
                   }
@@ -253,11 +258,18 @@ export function HabitsPage() {
           onClose={() => setModalOpen(false)}
           onSaved={() => {
             setModalOpen(false)
-            reload()
+            void invalidateAll()
           }}
-          onCategoryCreated={(cat) => setCategories((prev) => [...prev, cat])}
+          onCategoryCreated={(cat: Category) => {
+            if (userId) {
+              qc.setQueryData<Category[]>(queryKeys.categories(userId), (curr = []) => [
+                ...curr,
+                cat,
+              ])
+            }
+          }}
         />
       )}
-    </div>
+    </>
   )
 }

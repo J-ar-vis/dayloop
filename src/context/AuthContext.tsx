@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
+import { clearPersistedQueryCache } from '../lib/queryClient'
 import { supabase } from '../lib/supabase'
 
 interface AuthContextValue {
@@ -33,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = async () => {
+    await clearPersistedQueryCache()
     await supabase.auth.signOut()
   }
 

@@ -1,25 +1,24 @@
 import { Suspense, lazy } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import { AppLayout } from './components/AppLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AuthProvider, useAuth } from './context/AuthContext'
-import { LandingPage } from './pages/LandingPage'
-import { LoginPage } from './pages/LoginPage'
-import { TodayPage } from './pages/TodayPage'
+import { idbPersister, queryClient } from './lib/queryClient'
+import {
+  LazyCalendarPage,
+  LazyDashboardPage,
+  LazyDevMetricsPage,
+  LazyHabitsPage,
+  LazyRemindersPage,
+  LazyTodayPage,
+} from './lib/routes'
 
-const HabitsPage = lazy(() =>
-  import('./pages/HabitsPage').then((m) => ({ default: m.HabitsPage }))
+const LandingPage = lazy(() =>
+  import('./pages/LandingPage').then((m) => ({ default: m.LandingPage }))
 )
-const CalendarPage = lazy(() =>
-  import('./pages/CalendarPage').then((m) => ({ default: m.CalendarPage }))
-)
-const DashboardPage = lazy(() =>
-  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
-)
-const RemindersPage = lazy(() =>
-  import('./pages/RemindersPage').then((m) => ({ default: m.RemindersPage }))
-)
-const DevMetricsPage = lazy(() =>
-  import('./pages/DevMetricsPage').then((m) => ({ default: m.DevMetricsPage }))
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
 )
 
 function PageFallback() {
@@ -33,72 +32,43 @@ function PageFallback() {
 function HomeGate() {
   const { user, loading } = useAuth()
   if (loading) return <PageFallback />
-  return user ? <TodayPage /> : <LandingPage />
+  return user ? <Navigate to="/today" replace /> : <LandingPage />
 }
 
 function App() {
   return (
-    <AuthProvider>
-      <HashRouter>
-        <Suspense fallback={<PageFallback />}>
-          <Routes>
-            <Route path="/" element={<HomeGate />} />
-            <Route path="/downloads" element={<LandingPage />} />
-            <Route path="/about" element={<LandingPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route
-              path="/today"
-              element={
-                <ProtectedRoute>
-                  <TodayPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/habits"
-              element={
-                <ProtectedRoute>
-                  <HabitsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/calendar"
-              element={
-                <ProtectedRoute>
-                  <CalendarPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <DashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/reminders"
-              element={
-                <ProtectedRoute>
-                  <RemindersPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dev"
-              element={
-                <ProtectedRoute>
-                  <DevMetricsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </HashRouter>
-    </AuthProvider>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{ persister: idbPersister, maxAge: 24 * 60 * 60 * 1000 }}
+    >
+      <AuthProvider>
+        <HashRouter>
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
+              <Route path="/" element={<HomeGate />} />
+              <Route path="/downloads" element={<LandingPage />} />
+              <Route path="/about" element={<LandingPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route
+                element={
+                  <ProtectedRoute>
+                    <AppLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/today" element={<LazyTodayPage />} />
+                <Route path="/habits" element={<LazyHabitsPage />} />
+                <Route path="/calendar" element={<LazyCalendarPage />} />
+                <Route path="/dashboard" element={<LazyDashboardPage />} />
+                <Route path="/reminders" element={<LazyRemindersPage />} />
+                <Route path="/dev" element={<LazyDevMetricsPage />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </HashRouter>
+      </AuthProvider>
+    </PersistQueryClientProvider>
   )
 }
 

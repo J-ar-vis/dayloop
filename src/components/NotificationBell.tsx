@@ -1,19 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Bell, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { queryKeys, useHabits, useReminders } from '../hooks/useDayLoopData'
 import {
   computeSnoozeUntil,
   getEffectiveReminderTime,
   isReminderDueNow,
 } from '../lib/reminders'
 import { supabase } from '../lib/supabase'
-import type { Habit, Reminder } from '../types/habit'
+import type { Reminder } from '../types/habit'
 
 export function NotificationBell() {
   const { user } = useAuth()
-  const [reminders, setReminders] = useState<Reminder[]>([])
-  const [habits, setHabits] = useState<Habit[]>([])
+  const qc = useQueryClient()
+  const { data: allReminders = [] } = useReminders()
+  const { data: allHabits = [] } = useHabits()
   const [open, setOpen] = useState(false)
   const [permission, setPermission] = useState<NotificationPermission>(
     typeof Notification !== 'undefined' ? Notification.permission : 'denied'
@@ -21,29 +24,15 @@ export function NotificationBell() {
   const [nowTick, setNowTick] = useState(() => new Date())
   const notifiedKeys = useRef<Set<string>>(new Set())
 
-  const loadReminders = useCallback(async () => {
-    if (!user) return
-    const [remRes, habRes] = await Promise.all([
-      supabase.from('reminders').select('*').eq('active', true),
-      supabase.from('habits').select('*').eq('archived', false),
-    ])
-    setReminders(remRes.data ?? [])
-    setHabits(habRes.data ?? [])
-  }, [user])
+  const reminders = useMemo(() => allReminders.filter((r) => r.active), [allReminders])
+  const habits = useMemo(() => allHabits.filter((h) => !h.archived), [allHabits])
 
   useEffect(() => {
-    const t0 = setTimeout(() => {
-      loadReminders()
-    }, 0)
     const interval = setInterval(() => {
       setNowTick(new Date())
-      loadReminders()
-    }, 30000)
-    return () => {
-      clearTimeout(t0)
-      clearInterval(interval)
-    }
-  }, [loadReminders])
+    }, 60_000)
+    return () => clearInterval(interval)
+  }, [])
 
   const habitMap = useMemo(() => new Map(habits.map((h) => [h.id, h])), [habits])
   const dueReminders = useMemo(
@@ -78,7 +67,9 @@ export function NotificationBell() {
   const snooze15m = async (rem: Reminder) => {
     const until = computeSnoozeUntil(15)
     await supabase.from('reminders').update({ snoozed_until: until }).eq('id', rem.id)
-    loadReminders()
+    if (user) {
+      void qc.invalidateQueries({ queryKey: queryKeys.reminders(user.id) })
+    }
   }
 
   const dismissToday = async (rem: Reminder) => {
@@ -86,7 +77,9 @@ export function NotificationBell() {
       .from('reminders')
       .update({ last_sent_at: new Date().toISOString() })
       .eq('id', rem.id)
-    loadReminders()
+    if (user) {
+      void qc.invalidateQueries({ queryKey: queryKeys.reminders(user.id) })
+    }
   }
 
   return (

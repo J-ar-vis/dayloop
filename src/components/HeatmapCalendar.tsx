@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { formatFriendlyDate, getLocalDateString, parseLocalDate } from '../lib/dates'
 import { isHabitScheduledOnDate } from '../lib/recurrence'
 import type { Habit, HabitLog } from '../types/habit'
@@ -8,6 +9,15 @@ interface Props {
   logs: HabitLog[]
   selectedDate?: string
   onSelectDate?: (dateStr: string) => void
+}
+
+interface HeatmapCell {
+  dateStr: string | null
+  scheduledCount: number
+  completedCount: number
+  pct: number
+  tone: string
+  tooltip: string
 }
 
 const ROW_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun']
@@ -30,29 +40,70 @@ export function HeatmapCalendar({
   selectedDate,
   onSelectDate,
 }: Props) {
-  const logMap = new Map(logs.map((l) => [`${l.habit_id}_${l.log_date}`, l]))
+  const weeks = useMemo(() => {
+    const logMap = new Map(logs.map((l) => [`${l.habit_id}_${l.log_date}`, l]))
 
-  // Build Mon-first week columns covering Jan 1 .. Dec 31 of `year`
-  const jan1 = new Date(year, 0, 1)
-  const dec31 = new Date(year, 11, 31)
-  const jan1Iso = jan1.getDay() === 0 ? 7 : jan1.getDay()
+    const jan1 = new Date(year, 0, 1)
+    const dec31 = new Date(year, 11, 31)
+    const jan1Iso = jan1.getDay() === 0 ? 7 : jan1.getDay()
 
-  const cursor = new Date(jan1)
-  cursor.setDate(cursor.getDate() - (jan1Iso - 1))
+    const cursor = new Date(jan1)
+    cursor.setDate(cursor.getDate() - (jan1Iso - 1))
 
-  const weeks: (string | null)[][] = []
-  while (cursor <= dec31) {
-    const week: (string | null)[] = []
-    for (let i = 0; i < 7; i++) {
-      if (cursor.getFullYear() === year) {
-        week.push(getLocalDateString(cursor))
-      } else {
-        week.push(null)
+    const result: HeatmapCell[][] = []
+    while (cursor <= dec31) {
+      const week: HeatmapCell[] = []
+      for (let i = 0; i < 7; i++) {
+        if (cursor.getFullYear() === year) {
+          const dateStr = getLocalDateString(cursor)
+          let scheduledCount = 0
+          let completedCount = 0
+
+          for (const h of habits) {
+            const log = logMap.get(`${h.id}_${dateStr}`)
+            if (h.archived && !log) continue
+            if (!isHabitScheduledOnDate(h, dateStr)) continue
+            scheduledCount += 1
+            if (log?.status === 'completed') completedCount += 1
+          }
+
+          const pct =
+            scheduledCount > 0 ? Math.round((completedCount / scheduledCount) * 100) : 0
+          week.push({
+            dateStr,
+            scheduledCount,
+            completedCount,
+            pct,
+            tone: getSquareTone(scheduledCount, completedCount),
+            tooltip: `${formatFriendlyDate(dateStr)} — ${completedCount}/${scheduledCount} (${pct}%)`,
+          })
+        } else {
+          week.push({
+            dateStr: null,
+            scheduledCount: 0,
+            completedCount: 0,
+            pct: 0,
+            tone: '',
+            tooltip: '',
+          })
+        }
+        cursor.setDate(cursor.getDate() + 1)
       }
-      cursor.setDate(cursor.getDate() + 1)
+      result.push(week)
     }
-    weeks.push(week)
-  }
+    return result
+  }, [year, habits, logs])
+
+  const monthLabels = useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, m) =>
+        parseLocalDate(`${year}-${String(m + 1).padStart(2, '0')}-01`).toLocaleDateString(
+          'en-IN',
+          { month: 'short' }
+        )
+      ),
+    [year]
+  )
 
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
@@ -88,36 +139,22 @@ export function HeatmapCalendar({
           {/* Week columns */}
           {weeks.map((week, wIdx) => (
             <div key={wIdx} className="grid grid-rows-7 gap-1">
-              {week.map((dateStr, dIdx) => {
-                if (!dateStr) {
+              {week.map((cell, dIdx) => {
+                if (!cell.dateStr) {
                   return <div key={`pad-${wIdx}-${dIdx}`} className="h-3.5 w-3.5" />
                 }
 
-                const scheduled = habits.filter((h) => {
-                  const hasLog = logMap.has(`${h.id}_${dateStr}`)
-                  if (h.archived && !hasLog) return false
-                  return isHabitScheduledOnDate(h, dateStr)
-                })
-                const completed = scheduled.filter(
-                  (h) => logMap.get(`${h.id}_${dateStr}`)?.status === 'completed'
-                ).length
-
-                const pct =
-                  scheduled.length > 0
-                    ? Math.round((completed / scheduled.length) * 100)
-                    : 0
-                const tone = getSquareTone(scheduled.length, completed)
+                const dateStr = cell.dateStr
                 const isSelected = dateStr === selectedDate
-                const tooltip = `${formatFriendlyDate(dateStr)} — ${completed}/${scheduled.length} (${pct}%)`
 
                 return (
                   <button
                     key={dateStr}
                     type="button"
-                    title={tooltip}
-                    aria-label={tooltip}
+                    title={cell.tooltip}
+                    aria-label={cell.tooltip}
                     onClick={() => onSelectDate?.(dateStr)}
-                    className={`h-3.5 w-3.5 rounded-[3px] border transition cursor-pointer ${tone} ${
+                    className={`h-3.5 w-3.5 rounded-[3px] border transition cursor-pointer ${cell.tone} ${
                       isSelected ? 'ring-2 ring-white' : 'hover:ring-1 hover:ring-slate-300'
                     }`}
                   />
@@ -130,12 +167,7 @@ export function HeatmapCalendar({
 
       {/* Month markers */}
       <div className="mt-1 flex justify-between px-7 text-[10px] text-slate-500">
-        {Array.from({ length: 12 }, (_, m) =>
-          parseLocalDate(`${year}-${String(m + 1).padStart(2, '0')}-01`).toLocaleDateString(
-            'en-IN',
-            { month: 'short' }
-          )
-        ).map((mName) => (
+        {monthLabels.map((mName) => (
           <span key={mName}>{mName}</span>
         ))}
       </div>

@@ -16,6 +16,7 @@ import {
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { isDeveloperEmail } from '../lib/admin'
+import { prefetchRouteChunk } from '../lib/routes'
 import { DayLoopLogo } from './DayLoopLogo'
 import { NotificationBell } from './NotificationBell'
 
@@ -95,23 +96,48 @@ export function Navbar() {
               DayLoop
             </NavLink>
             <nav aria-label="Main navigation" className="hidden md:flex items-center gap-1">
-              <NavLink to="/today" className={linkClass}>
+              <NavLink
+                to="/today"
+                onMouseEnter={() => prefetchRouteChunk('/today')}
+                onTouchStart={() => prefetchRouteChunk('/today')}
+                className={linkClass}
+              >
                 <CheckSquare className="h-4 w-4" />
                 Today
               </NavLink>
-              <NavLink to="/habits" className={linkClass}>
+              <NavLink
+                to="/habits"
+                onMouseEnter={() => prefetchRouteChunk('/habits')}
+                onTouchStart={() => prefetchRouteChunk('/habits')}
+                className={linkClass}
+              >
                 <ListTodo className="h-4 w-4" />
                 Habits
               </NavLink>
-              <NavLink to="/calendar" className={linkClass}>
+              <NavLink
+                to="/calendar"
+                onMouseEnter={() => prefetchRouteChunk('/calendar')}
+                onTouchStart={() => prefetchRouteChunk('/calendar')}
+                className={linkClass}
+              >
                 <CalendarDays className="h-4 w-4" />
                 Calendar
               </NavLink>
-              <NavLink to="/dashboard" className={linkClass}>
+              <NavLink
+                to="/dashboard"
+                onMouseEnter={() => prefetchRouteChunk('/dashboard')}
+                onTouchStart={() => prefetchRouteChunk('/dashboard')}
+                className={linkClass}
+              >
                 <LayoutDashboard className="h-4 w-4" />
                 Dashboard
               </NavLink>
-              <NavLink to="/reminders" className={linkClass}>
+              <NavLink
+                to="/reminders"
+                onMouseEnter={() => prefetchRouteChunk('/reminders')}
+                onTouchStart={() => prefetchRouteChunk('/reminders')}
+                className={linkClass}
+              >
                 <Bell className="h-4 w-4" />
                 Reminders
               </NavLink>
@@ -120,7 +146,12 @@ export function Navbar() {
                 Apps
               </NavLink>
               {isDev && (
-                <NavLink to="/dev" className={linkClass}>
+                <NavLink
+                  to="/dev"
+                  onMouseEnter={() => prefetchRouteChunk('/dev')}
+                  onTouchStart={() => prefetchRouteChunk('/dev')}
+                  className={linkClass}
+                >
                   <Shield className="h-4 w-4" />
                   Dev
                 </NavLink>
@@ -174,23 +205,23 @@ export function Navbar() {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 flex border-t border-slate-800 bg-slate-900/95 backdrop-blur"
       >
-        <NavLink to="/today" className={mobileLinkClass}>
+        <NavLink to="/today" onTouchStart={() => prefetchRouteChunk('/today')} className={mobileLinkClass}>
           <CheckSquare className="h-4 w-4" />
           Today
         </NavLink>
-        <NavLink to="/habits" className={mobileLinkClass}>
+        <NavLink to="/habits" onTouchStart={() => prefetchRouteChunk('/habits')} className={mobileLinkClass}>
           <ListTodo className="h-4 w-4" />
           Habits
         </NavLink>
-        <NavLink to="/calendar" className={mobileLinkClass}>
+        <NavLink to="/calendar" onTouchStart={() => prefetchRouteChunk('/calendar')} className={mobileLinkClass}>
           <CalendarDays className="h-4 w-4" />
           Calendar
         </NavLink>
-        <NavLink to="/dashboard" className={mobileLinkClass}>
+        <NavLink to="/dashboard" onTouchStart={() => prefetchRouteChunk('/dashboard')} className={mobileLinkClass}>
           <LayoutDashboard className="h-4 w-4" />
           Stats
         </NavLink>
-        <NavLink to="/reminders" className={mobileLinkClass}>
+        <NavLink to="/reminders" onTouchStart={() => prefetchRouteChunk('/reminders')} className={mobileLinkClass}>
           <Bell className="h-4 w-4" />
           Alerts
         </NavLink>

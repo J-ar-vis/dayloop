@@ -1,0 +1,72 @@
+import { useEffect } from 'react'
+import { Outlet } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { Navbar } from './Navbar'
+import { useAuth } from '../context/AuthContext'
+import { getLocalDateString } from '../lib/dates'
+import { prefetchAllAppRoutes } from '../lib/routes'
+import {
+  fetchCategories,
+  fetchHabits,
+  fetchLogsRange,
+  fetchReminders,
+  fetchSubcategories,
+  queryKeys,
+} from '../hooks/useDayLoopData'
+
+/**
+ * Persistent authenticated app shell.
+ * Keeps Navbar + NotificationBell mounted across route changes, warms core
+ * user data once after sign-in, and prefetches lazy route chunks on idle.
+ */
+export function AppLayout() {
+  const { user } = useAuth()
+  const qc = useQueryClient()
+  const userId = user?.id ?? ''
+
+  useEffect(() => {
+    if (!userId) return
+    const today = getLocalDateString()
+
+    // Warm core datasets once in parallel after login so page switches are instant.
+    void Promise.all([
+      qc.prefetchQuery({
+        queryKey: queryKeys.habits(userId),
+        queryFn: () => fetchHabits(userId),
+      }),
+      qc.prefetchQuery({
+        queryKey: queryKeys.categories(userId),
+        queryFn: () => fetchCategories(userId),
+      }),
+      qc.prefetchQuery({
+        queryKey: queryKeys.subcategories(userId),
+        queryFn: () => fetchSubcategories(userId),
+      }),
+      qc.prefetchQuery({
+        queryKey: queryKeys.reminders(userId),
+        queryFn: () => fetchReminders(userId),
+      }),
+      qc.prefetchQuery({
+        queryKey: queryKeys.logs(userId, today, today),
+        queryFn: () => fetchLogsRange(userId, today, today),
+      }),
+    ])
+  }, [qc, userId])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(() => prefetchAllAppRoutes(), { timeout: 1500 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const timer = globalThis.setTimeout(() => prefetchAllAppRoutes(), 400)
+    return () => globalThis.clearTimeout(timer)
+  }, [])
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      <Navbar />
+      <Outlet />
+    </div>
+  )
+}

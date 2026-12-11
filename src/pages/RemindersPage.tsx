@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { BellRing, CalendarPlus, Pause, Play, Plus, Smartphone, Trash2 } from 'lucide-react'
-import { Navbar } from '../components/Navbar'
+import { GridSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
+import { queryKeys, useHabits, useReminders } from '../hooks/useDayLoopData'
 import { downloadIcsCalendar } from '../lib/calendarExport'
 import { getLocalDateString } from '../lib/dates'
 import { WEEKDAY_LABELS } from '../lib/recurrence'
@@ -12,17 +14,18 @@ import {
   urlBase64ToUint8Array,
 } from '../lib/reminders'
 import { supabase } from '../lib/supabase'
-import type { Habit, Reminder, ReminderRecurrence } from '../types/habit'
+import type { Reminder, ReminderRecurrence } from '../types/habit'
 
 export function RemindersPage() {
   const { user } = useAuth()
+  const qc = useQueryClient()
+  const userId = user?.id ?? ''
   const todayStr = getLocalDateString()
 
-  const [reminders, setReminders] = useState<Reminder[]>([])
-  const [habits, setHabits] = useState<Habit[]>([])
-  const [loading, setLoading] = useState(true)
-  const [pushStatus, setPushStatus] = useState<string | null>(null)
+  const remindersQ = useReminders()
+  const habitsQ = useHabits()
 
+  const [pushStatus, setPushStatus] = useState<string | null>(null)
   const [mode, setMode] = useState<'standalone' | 'habit'>('standalone')
   const [habitId, setHabitId] = useState('')
   const [title, setTitle] = useState('')
@@ -35,38 +38,23 @@ export function RemindersPage() {
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const fetchAll = useCallback(async () => {
-    const [remRes, habRes] = await Promise.all([
-      supabase.from('reminders').select('*').order('created_at', { ascending: false }),
-      supabase.from('habits').select('*').eq('archived', false).order('title'),
-    ])
-    return {
-      reminders: remRes.data ?? [],
-      habits: habRes.data ?? [],
-    }
-  }, [])
+  const reminders = useMemo(() => remindersQ.data ?? [], [remindersQ.data])
+  const habits = useMemo(
+    () =>
+      (habitsQ.data ?? [])
+        .filter((h) => !h.archived)
+        .sort((a, b) => a.title.localeCompare(b.title)),
+    [habitsQ.data]
+  )
+  const loading = (remindersQ.isLoading && !remindersQ.data) || (habitsQ.isLoading && !habitsQ.data)
+  const activeHabitId = habitId || habits[0]?.id || ''
 
-  const reload = async () => {
-    const data = await fetchAll()
-    setReminders(data.reminders)
-    setHabits(data.habits)
+  const invalidateReminders = async () => {
+    if (!userId) return
+    await qc.invalidateQueries({ queryKey: queryKeys.reminders(userId) })
   }
 
-  useEffect(() => {
-    let cancelled = false
-    fetchAll().then((data) => {
-      if (cancelled) return
-      setReminders(data.reminders)
-      setHabits(data.habits)
-      if (data.habits.length > 0) setHabitId(data.habits[0].id)
-      setLoading(false)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [fetchAll])
-
-  const habitMap = new Map(habits.map((h) => [h.id, h]))
+  const habitMap = useMemo(() => new Map(habits.map((h) => [h.id, h])), [habits])
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault()
@@ -74,13 +62,13 @@ export function RemindersPage() {
     setErrorMsg(null)
     setSaving(true)
 
-    const linkedHabit = mode === 'habit' ? habitMap.get(habitId) : undefined
+    const linkedHabit = mode === 'habit' ? habitMap.get(activeHabitId) : undefined
     const computedTitle =
       title.trim() || (linkedHabit ? `Time for ${linkedHabit.title}` : 'Reminder')
 
     const payload = {
       user_id: user.id,
-      habit_id: mode === 'habit' && habitId ? habitId : null,
+      habit_id: mode === 'habit' && activeHabitId ? activeHabitId : null,
       title: computedTitle,
       offset_minutes:
         mode === 'habit' && !useFixedTime ? Number(offsetMinutes) || 15 : null,
@@ -100,23 +88,23 @@ export function RemindersPage() {
       return
     }
     setTitle('')
-    await reload()
+    await invalidateReminders()
   }
 
   const toggleActive = async (r: Reminder) => {
     await supabase.from('reminders').update({ active: !r.active }).eq('id', r.id)
-    await reload()
+    await invalidateReminders()
   }
 
   const snooze = async (r: Reminder, minutes: number) => {
     const until = computeSnoozeUntil(minutes)
     await supabase.from('reminders').update({ snoozed_until: until }).eq('id', r.id)
-    await reload()
+    await invalidateReminders()
   }
 
   const remove = async (r: Reminder) => {
     await supabase.from('reminders').delete().eq('id', r.id)
-    await reload()
+    await invalidateReminders()
   }
 
   const enableWebPush = async () => {
@@ -164,9 +152,7 @@ export function RemindersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <Navbar />
-      <main className="mx-auto max-w-4xl px-4 py-8 space-y-6">
+    <main className="mx-auto max-w-4xl px-4 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">Reminders</h1>
@@ -248,7 +234,7 @@ export function RemindersPage() {
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">Habit</label>
                 <select
-                  value={habitId}
+                  value={activeHabitId}
                   onChange={(e) => setHabitId(e.target.value)}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
                 >
@@ -389,7 +375,7 @@ export function RemindersPage() {
 
         {/* Reminders List */}
         {loading ? (
-          <p className="text-sm text-slate-400">Loading reminders...</p>
+          <GridSkeleton rows={3} />
         ) : reminders.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-800 p-8 text-center text-xs text-slate-400">
             No reminders yet. Add one above!
@@ -467,6 +453,5 @@ export function RemindersPage() {
           </div>
         )}
       </main>
-    </div>
   )
 }

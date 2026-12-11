@@ -317,9 +317,14 @@ export function computeAnalytics(params: {
         backdated: number
       }
     >()
+    const monthLabelCache = new Map<string, string>()
     for (const r of dayRows) {
       const ym = r.date.slice(0, 7)
-      const label = parseLocalDate(`${ym}-01`).toLocaleDateString('en-IN', { month: 'short' })
+      let label = monthLabelCache.get(ym)
+      if (!label) {
+        label = parseLocalDate(`${ym}-01`).toLocaleDateString('en-IN', { month: 'short' })
+        monthLabelCache.set(ym, label)
+      }
       const b = monthBuckets.get(ym) ?? {
         label,
         planned: 0,
@@ -410,8 +415,9 @@ export function computeAnalytics(params: {
       ? scoredDays.reduce((worst, curr) => (curr.pct < worst.pct ? curr : worst))
       : null
 
+  const dayRowMap = new Map(dayRows.map((r) => [r.date, r]))
   const overallStreaks = computeStreakForDates(allDates, todayStr, (d) => {
-    const row = dayRows.find((r) => r.date === d)
+    const row = dayRowMap.get(d)
     if (!row || row.scheduled === 0) return null
     return row.completed === row.scheduled
   })

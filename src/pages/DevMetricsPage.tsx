@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Mail, RefreshCw, Shield, Users } from 'lucide-react'
 import { Navigate } from 'react-router-dom'
-import { Navbar } from '../components/Navbar'
+import { GridSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
 import { isDeveloperEmail } from '../lib/admin'
 import { supabase } from '../lib/supabase'
@@ -20,42 +21,23 @@ interface DevUserStat {
 
 export function DevMetricsPage() {
   const { user } = useAuth()
-  const [rows, setRows] = useState<DevUserStat[]>([])
-  const [loading, setLoading] = useState(true)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [filter, setFilter] = useState<'all' | 'active' | 'idle5' | 'idle7'>('all')
 
   const isDev = isDeveloperEmail(user?.email)
 
-  const loadStats = async () => {
-    setLoading(true)
-    setErrorMsg(null)
-    const { data, error } = await supabase.rpc('get_developer_user_stats')
-    if (error) {
-      setErrorMsg(error.message)
-      setRows([])
-    } else {
-      setRows((data as DevUserStat[]) ?? [])
-    }
-    setLoading(false)
-  }
+  const statsQuery = useQuery({
+    queryKey: ['dev-metrics', user?.id ?? ''],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_developer_user_stats')
+      if (error) throw error
+      return (data ?? []) as DevUserStat[]
+    },
+    enabled: isDev && Boolean(user?.id),
+  })
 
-  useEffect(() => {
-    if (!isDev) return
-    let cancelled = false
-    supabase.rpc('get_developer_user_stats').then(({ data, error }) => {
-      if (cancelled) return
-      if (error) {
-        setErrorMsg(error.message)
-      } else {
-        setRows((data as DevUserStat[]) ?? [])
-      }
-      setLoading(false)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [isDev])
+  const rows = useMemo(() => statsQuery.data ?? [], [statsQuery.data])
+  const loading = statsQuery.isLoading && !statsQuery.data
+  const errorMsg = statsQuery.error instanceof Error ? statsQuery.error.message : null
 
   if (!isDev) {
     return <Navigate to="/today" replace />
@@ -82,9 +64,7 @@ export function DevMetricsPage() {
       : 'Never'
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
+    <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
@@ -98,7 +78,7 @@ export function DevMetricsPage() {
           </div>
           <button
             type="button"
-            onClick={loadStats}
+            onClick={() => void statsQuery.refetch()}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -163,7 +143,7 @@ export function DevMetricsPage() {
 
         {/* Users Table */}
         {loading ? (
-          <p className="text-sm text-slate-400">Loading developer metrics...</p>
+          <GridSkeleton rows={5} />
         ) : (
           <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -228,6 +208,5 @@ export function DevMetricsPage() {
           </section>
         )}
       </main>
-    </div>
   )
 }

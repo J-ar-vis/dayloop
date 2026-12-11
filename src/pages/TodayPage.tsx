@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Check,
   ChevronLeft,
@@ -8,13 +8,17 @@ import {
   SkipForward,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Navbar } from '../components/Navbar'
+import { ChecklistSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
-import { useFocusRefresh } from '../hooks/useFocusRefresh'
+import {
+  useCategories,
+  useHabits,
+  useLogs,
+  useOptimisticLogMutation,
+} from '../hooks/useDayLoopData'
 import { formatFriendlyDate, getLocalDateString, shiftLocalDate } from '../lib/dates'
 import { isHabitScheduledOnDate } from '../lib/recurrence'
-import { supabase } from '../lib/supabase'
-import type { Category, Habit, HabitLog } from '../types/habit'
+import type { Habit } from '../types/habit'
 
 export function TodayPage() {
   const { user } = useAuth()
@@ -25,132 +29,84 @@ export function TodayPage() {
     paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate) ? paramDate : todayStr
   )
 
-  const [habits, setHabits] = useState<Habit[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [logs, setLogs] = useState<HabitLog[]>([])
-  const [loading, setLoading] = useState(true)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const habitsQ = useHabits()
+  const categoriesQ = useCategories()
+  const logsQ = useLogs(selectedDate)
+  const logMutation = useOptimisticLogMutation(selectedDate)
 
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null)
   const [draftMinutes, setDraftMinutes] = useState('')
   const [draftNote, setDraftNote] = useState('')
   const [skippingHabitId, setSkippingHabitId] = useState<string | null>(null)
   const [skipReason, setSkipReason] = useState('')
 
-  const fetchDay = useCallback(async () => {
-    const [habRes, catRes, logRes] = await Promise.all([
-      supabase.from('habits').select('*').eq('archived', false).order('start_time'),
-      supabase.from('categories').select('*').order('sort_order'),
-      supabase.from('habit_logs').select('*').eq('log_date', selectedDate),
-    ])
-    return {
-      habits: habRes.data ?? [],
-      categories: catRes.data ?? [],
-      logs: logRes.data ?? [],
-    }
-  }, [selectedDate])
-
-  useEffect(() => {
-    let cancelled = false
-    fetchDay().then((data) => {
-      if (cancelled) return
-      setHabits(data.habits)
-      setCategories(data.categories)
-      setLogs(data.logs)
-      setLoading(false)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [fetchDay])
-
-  useFocusRefresh(
-    useCallback(() => {
-      fetchDay().then((data) => {
-        setHabits(data.habits)
-        setCategories(data.categories)
-        setLogs(data.logs)
-      })
-    }, [fetchDay])
+  const habits = useMemo(
+    () => (habitsQ.data ?? []).filter((h) => !h.archived),
+    [habitsQ.data]
   )
+  const categories = useMemo(() => categoriesQ.data ?? [], [categoriesQ.data])
+  const logs = useMemo(() => logsQ.data ?? [], [logsQ.data])
+  const loading =
+    (habitsQ.isLoading && !habitsQ.data) || (logsQ.isLoading && !logsQ.data)
 
-  const catMap = new Map(categories.map((c) => [c.id, c]))
-  const logByHabit = new Map(logs.map((l) => [l.habit_id, l]))
-  const scheduled = habits.filter((h) => isHabitScheduledOnDate(h, selectedDate))
+  const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const logByHabit = useMemo(() => new Map(logs.map((l) => [l.habit_id, l])), [logs])
+  const scheduled = useMemo(
+    () => habits.filter((h) => isHabitScheduledOnDate(h, selectedDate)),
+    [habits, selectedDate]
+  )
   const isFuture = selectedDate > todayStr
   const isPast = selectedDate < todayStr
 
-  const completedCount = scheduled.filter(
-    (h) => logByHabit.get(h.id)?.status === 'completed'
-  ).length
-  const plannedMinutes = scheduled.reduce((sum, h) => sum + h.planned_minutes, 0)
-  const achievedMinutes = scheduled.reduce((sum, h) => {
-    const log = logByHabit.get(h.id)
-    if (log?.status !== 'completed') return sum
-    return sum + (log.actual_minutes ?? h.planned_minutes)
-  }, 0)
-  const pct = scheduled.length > 0 ? Math.round((completedCount / scheduled.length) * 100) : 0
+  const { completedCount, plannedMinutes, achievedMinutes, pct } = useMemo(() => {
+    const completed = scheduled.filter(
+      (h) => logByHabit.get(h.id)?.status === 'completed'
+    ).length
+    const planned = scheduled.reduce((sum, h) => sum + h.planned_minutes, 0)
+    const achieved = scheduled.reduce((sum, h) => {
+      const log = logByHabit.get(h.id)
+      if (log?.status !== 'completed') return sum
+      return sum + (log.actual_minutes ?? h.planned_minutes)
+    }, 0)
+    const percent = scheduled.length > 0 ? Math.round((completed / scheduled.length) * 100) : 0
+    return {
+      completedCount: completed,
+      plannedMinutes: planned,
+      achievedMinutes: achieved,
+      pct: percent,
+    }
+  }, [scheduled, logByHabit])
 
   const toggleCheck = async (habit: Habit) => {
     if (!user || isFuture) return
     setErrorMsg(null)
     const existing = logByHabit.get(habit.id)
-    const prevLogs = logs
 
-    if (existing?.status === 'completed') {
-      // Optimistic untick
-      setLogs((curr) => curr.filter((l) => l.habit_id !== habit.id))
-      const { error } = await supabase
-        .from('habit_logs')
-        .delete()
-        .eq('habit_id', habit.id)
-        .eq('log_date', selectedDate)
-
-      if (error) {
-        setLogs(prevLogs)
-        setErrorMsg(`Could not update "${habit.title}": ${error.message}`)
+    try {
+      if (existing?.status === 'completed') {
+        await logMutation.mutateAsync({
+          kind: 'delete',
+          habitId: habit.id,
+          logDate: selectedDate,
+        })
+        return
       }
-      return
-    }
 
-    // Optimistic tick
-    const optimisticLog: HabitLog = {
-      id: existing?.id ?? `temp-${habit.id}`,
-      user_id: user.id,
-      habit_id: habit.id,
-      log_date: selectedDate,
-      status: 'completed',
-      actual_minutes: existing?.actual_minutes ?? habit.planned_minutes,
-      note: existing?.note ?? null,
-      skip_reason: null,
-      completed_at: new Date().toISOString(),
-    }
-
-    setLogs((curr) => [...curr.filter((l) => l.habit_id !== habit.id), optimisticLog])
-
-    const { data, error } = await supabase
-      .from('habit_logs')
-      .upsert(
-        {
-          user_id: user.id,
-          habit_id: habit.id,
-          log_date: selectedDate,
-          status: 'completed',
-          actual_minutes: optimisticLog.actual_minutes,
-          note: optimisticLog.note,
-          skip_reason: null,
-          completed_at: optimisticLog.completed_at,
-        },
-        { onConflict: 'habit_id,log_date' }
-      )
-      .select()
-      .single()
-
-    if (error) {
-      setLogs(prevLogs)
-      setErrorMsg(`Could not save "${habit.title}": ${error.message}`)
-    } else if (data) {
-      setLogs((curr) => [...curr.filter((l) => l.habit_id !== habit.id), data])
+      await logMutation.mutateAsync({
+        kind: 'upsert',
+        habitId: habit.id,
+        logDate: selectedDate,
+        status: 'completed',
+        actualMinutes: existing?.actual_minutes ?? habit.planned_minutes,
+        note: existing?.note ?? null,
+        skipReason: null,
+        completedAt: new Date().toISOString(),
+        existingId: existing?.id,
+      })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not update habit'
+      setErrorMsg(`Could not update "${habit.title}": ${msg}`)
     }
   }
 
@@ -166,77 +122,59 @@ export function TodayPage() {
   const saveDetails = async (habit: Habit) => {
     if (!user || isFuture) return
     setErrorMsg(null)
+    const existing = logByHabit.get(habit.id)
     const mins = Math.max(0, Number(draftMinutes) || 0)
-    const { data, error } = await supabase
-      .from('habit_logs')
-      .upsert(
-        {
-          user_id: user.id,
-          habit_id: habit.id,
-          log_date: selectedDate,
-          status: 'completed',
-          actual_minutes: mins,
-          note: draftNote.trim() || null,
-          skip_reason: null,
-          completed_at: new Date().toISOString(),
-        },
-        { onConflict: 'habit_id,log_date' }
-      )
-      .select()
-      .single()
 
-    if (error) {
-      setErrorMsg(error.message)
-      return
+    try {
+      await logMutation.mutateAsync({
+        kind: 'upsert',
+        habitId: habit.id,
+        logDate: selectedDate,
+        status: 'completed',
+        actualMinutes: mins,
+        note: draftNote.trim() || null,
+        skipReason: null,
+        completedAt: new Date().toISOString(),
+        existingId: existing?.id,
+      })
+      setEditingHabitId(null)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save details')
     }
-    if (data) {
-      setLogs((curr) => [...curr.filter((l) => l.habit_id !== habit.id), data])
-    }
-    setEditingHabitId(null)
   }
 
   const saveSkip = async (habit: Habit) => {
     if (!user || isFuture) return
     setErrorMsg(null)
-    const { data, error } = await supabase
-      .from('habit_logs')
-      .upsert(
-        {
-          user_id: user.id,
-          habit_id: habit.id,
-          log_date: selectedDate,
-          status: 'skipped',
-          actual_minutes: 0,
-          skip_reason: skipReason.trim() || 'Skipped',
-          completed_at: null,
-        },
-        { onConflict: 'habit_id,log_date' }
-      )
-      .select()
-      .single()
+    const existing = logByHabit.get(habit.id)
 
-    if (error) {
-      setErrorMsg(error.message)
-      return
+    try {
+      await logMutation.mutateAsync({
+        kind: 'upsert',
+        habitId: habit.id,
+        logDate: selectedDate,
+        status: 'skipped',
+        actualMinutes: 0,
+        note: existing?.note ?? null,
+        skipReason: skipReason.trim() || 'Skipped',
+        completedAt: null,
+        existingId: existing?.id,
+      })
+      setSkippingHabitId(null)
+      setSkipReason('')
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to mark skipped')
     }
-    if (data) {
-      setLogs((curr) => [...curr.filter((l) => l.habit_id !== habit.id), data])
-    }
-    setSkippingHabitId(null)
-    setSkipReason('')
   }
 
   const changeDate = (nextDate: string) => {
-    setLoading(true)
     setEditingHabitId(null)
     setSkippingHabitId(null)
     setSelectedDate(nextDate)
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <Navbar />
-      <main className="mx-auto max-w-3xl px-4 py-8">
+    <main className="mx-auto max-w-3xl px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">
@@ -311,7 +249,9 @@ export function TodayPage() {
 
         {/* Habits Checklist */}
         {loading ? (
-          <p className="mt-8 text-sm text-slate-400">Loading today&apos;s checklist...</p>
+          <div className="mt-6">
+            <ChecklistSkeleton />
+          </div>
         ) : scheduled.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-dashed border-slate-800 p-10 text-center">
             <p className="text-sm text-slate-400">
@@ -473,6 +413,5 @@ export function TodayPage() {
           </div>
         )}
       </main>
-    </div>
   )
 }
