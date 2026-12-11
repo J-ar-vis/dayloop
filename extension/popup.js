@@ -5,12 +5,15 @@ import {
   createQuickReminder,
   fetchTodayChecklist,
   getLocalDateString,
+  signInWithGoogle,
   signInWithPassword,
   toggleHabit,
 } from './shared.js'
 
 const dateLabel = document.getElementById('date-label')
 const openAppLink = document.getElementById('open-app-link')
+const forgotLink = document.getElementById('forgot-link')
+const googleSignInBtn = document.getElementById('google-signin-btn')
 const toggleAddBtn = document.getElementById('toggle-add-btn')
 const signoutBtn = document.getElementById('signout-btn')
 const loginView = document.getElementById('login-view')
@@ -34,6 +37,7 @@ const qaError = document.getElementById('qa-error')
 
 let addKind = 'habit'
 openAppLink.href = DAYLOOP_APP_URL
+forgotLink.href = `${DAYLOOP_APP_URL}#/forgot-password`
 dateLabel.textContent = getLocalDateString()
 
 function setAddKind(kind) {
@@ -170,6 +174,22 @@ loginForm.addEventListener('submit', async (e) => {
   } catch (err) {
     loginError.textContent = err instanceof Error ? err.message : 'Login failed'
     loginError.classList.remove('hidden')
+  }
+})
+
+googleSignInBtn.addEventListener('click', async () => {
+  loginError.classList.add('hidden')
+  googleSignInBtn.disabled = true
+  googleSignInBtn.textContent = 'Opening Google...'
+  try {
+    await signInWithGoogle()
+    await render()
+  } catch (err) {
+    loginError.textContent = err instanceof Error ? err.message : 'Google sign-in failed'
+    loginError.classList.remove('hidden')
+  } finally {
+    googleSignInBtn.disabled = false
+    googleSignInBtn.textContent = 'Continue with Google'
   }
 })
 

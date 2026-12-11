@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth()
+  const { user, loading, isPasswordRecovery } = useAuth()
 
   if (loading) {
     return (
@@ -11,6 +11,10 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
         Loading DayLoop...
       </div>
     )
+  }
+
+  if (isPasswordRecovery) {
+    return <Navigate to="/reset-password" replace />
   }
 
   if (!user) {

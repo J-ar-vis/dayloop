@@ -6,6 +6,8 @@ export const loadCalendarPage = () => import('../pages/CalendarPage')
 export const loadDashboardPage = () => import('../pages/DashboardPage')
 export const loadRemindersPage = () => import('../pages/RemindersPage')
 export const loadDevMetricsPage = () => import('../pages/DevMetricsPage')
+export const loadForgotPasswordPage = () => import('../pages/ForgotPasswordPage')
+export const loadResetPasswordPage = () => import('../pages/ResetPasswordPage')
 
 export const LazyTodayPage = lazy(() =>
   loadTodayPage().then((m) => ({ default: m.TodayPage }))
@@ -24,6 +26,12 @@ export const LazyRemindersPage = lazy(() =>
 )
 export const LazyDevMetricsPage = lazy(() =>
   loadDevMetricsPage().then((m) => ({ default: m.DevMetricsPage }))
+)
+export const LazyForgotPasswordPage = lazy(() =>
+  loadForgotPasswordPage().then((m) => ({ default: m.ForgotPasswordPage }))
+)
+export const LazyResetPasswordPage = lazy(() =>
+  loadResetPasswordPage().then((m) => ({ default: m.ResetPasswordPage }))
 )
 
 const ROUTE_PREFETCHERS: Record<string, () => Promise<unknown>> = {

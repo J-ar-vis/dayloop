@@ -22,11 +22,19 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
 
   if (event.request.mode === 'navigate') {
+    const isAuthCallback =
+      url.searchParams.has('code') ||
+      url.searchParams.has('error') ||
+      url.searchParams.has('token_hash') ||
+      url.searchParams.get('type') === 'recovery'
+
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          const copy = res.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy))
+          if (!isAuthCallback && res.ok) {
+            const copy = res.clone()
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy))
+          }
           return res
         })
         .catch(() => caches.match(event.request).then((m) => m || caches.match('./index.html')))

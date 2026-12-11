@@ -48,6 +48,106 @@ export async function clearSession() {
   await updateBadge(0, false)
 }
 
+function toBase64Url(bytes) {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+async function createPkcePair() {
+  const randomBytes = new Uint8Array(32)
+  crypto.getRandomValues(randomBytes)
+  const verifier = toBase64Url(randomBytes)
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  const challenge = toBase64Url(new Uint8Array(digest))
+  return { verifier, challenge }
+}
+
+export function getExtensionRedirectUrl() {
+  return chrome.identity.getRedirectURL('supabase-auth')
+}
+
+export async function signInWithGoogle() {
+  const redirectTo = getExtensionRedirectUrl()
+  const { verifier, challenge } = await createPkcePair()
+  const authUrl =
+    `${SUPABASE_URL}/auth/v1/authorize?provider=google` +
+    `&redirect_to=${encodeURIComponent(redirectTo)}` +
+    `&code_challenge=${encodeURIComponent(challenge)}` +
+    `&code_challenge_method=s256`
+
+  const callbackUrl = await chrome.identity.launchWebAuthFlow({
+    url: authUrl,
+    interactive: true,
+  })
+  if (!callbackUrl) {
+    throw new Error('Google sign-in was cancelled.')
+  }
+
+  const parsed = new URL(callbackUrl)
+  const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''))
+  const errorDesc =
+    parsed.searchParams.get('error_description') ||
+    hashParams.get('error_description') ||
+    parsed.searchParams.get('error') ||
+    hashParams.get('error')
+  if (errorDesc) {
+    throw new Error(errorDesc)
+  }
+
+  const code = parsed.searchParams.get('code')
+  if (code) {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=pkce`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+    })
+    const data = await res.json()
+    if (!res.ok) {
+      throw new Error(data.error_description || data.msg || 'Google sign-in failed')
+    }
+    const session = {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      expires_at: Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600),
+      user: data.user,
+    }
+    await saveSession(session)
+    return session
+  }
+
+  const accessToken = hashParams.get('access_token')
+  const refreshToken = hashParams.get('refresh_token')
+  if (!accessToken || !refreshToken) {
+    throw new Error('No auth session returned by Google.')
+  }
+
+  const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${accessToken}`,
+    },
+  })
+  if (!userRes.ok) {
+    throw new Error('Could not load user profile after Google sign-in.')
+  }
+  const user = await userRes.json()
+  const expiresIn = Number(hashParams.get('expires_in') || 3600)
+  const session = {
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    expires_at: Math.floor(Date.now() / 1000) + expiresIn,
+    user,
+  }
+  await saveSession(session)
+  return session
+}
+
 export async function signInWithPassword(email, password) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
     method: 'POST',

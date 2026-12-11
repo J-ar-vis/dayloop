@@ -3,7 +3,7 @@
   "name": "DayLoop — Daily Habit Checklist",
   "version": "1.0.0",
   "description": "Tick off today's DayLoop habits from your Chrome toolbar with a live remaining badge.",
-  "permissions": ["storage", "alarms"],
+  "permissions": ["storage", "alarms", "identity"],
   "host_permissions": ["https://*.supabase.co/*"],
   "icons": {
     "16": "icons/icon16.png",

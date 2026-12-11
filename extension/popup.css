@@ -143,6 +143,55 @@ select {
   cursor: pointer;
 }
 
+.auth-links {
+  margin-top: 8px;
+  text-align: right;
+}
+
+.text-link {
+  font-size: 11px;
+  color: #34d399;
+  text-decoration: none;
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #1e293b;
+}
+
+.btn-google {
+  width: 100%;
+  background: rgba(16, 185, 129, 0.12);
+  color: #ecfdf5;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-google:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .summary {
   font-size: 12px;
   color: #34d399;

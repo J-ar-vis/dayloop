@@ -9,8 +9,10 @@ import {
   LazyCalendarPage,
   LazyDashboardPage,
   LazyDevMetricsPage,
+  LazyForgotPasswordPage,
   LazyHabitsPage,
   LazyRemindersPage,
+  LazyResetPasswordPage,
   LazyTodayPage,
 } from './lib/routes'
 
@@ -30,9 +32,17 @@ function PageFallback() {
 }
 
 function HomeGate() {
-  const { user, loading } = useAuth()
+  const { user, loading, isPasswordRecovery } = useAuth()
   if (loading) return <PageFallback />
+  if (isPasswordRecovery) return <Navigate to="/reset-password" replace />
   return user ? <Navigate to="/today" replace /> : <LandingPage />
+}
+
+function AuthCallbackGate() {
+  const { user, loading, isPasswordRecovery } = useAuth()
+  if (loading) return <PageFallback />
+  if (isPasswordRecovery) return <Navigate to="/reset-password" replace />
+  return user ? <Navigate to="/today" replace /> : <Navigate to="/login" replace />
 }
 
 function App() {
@@ -49,6 +59,9 @@ function App() {
               <Route path="/downloads" element={<LandingPage />} />
               <Route path="/about" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/forgot-password" element={<LazyForgotPasswordPage />} />
+              <Route path="/reset-password" element={<LazyResetPasswordPage />} />
+              <Route path="/auth/callback" element={<AuthCallbackGate />} />
               <Route
                 element={
                   <ProtectedRoute>
