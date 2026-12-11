@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { isDeveloperEmail } from '../lib/admin'
+import { useIsAdmin } from '../hooks/useAdmin'
 import { prefetchRouteChunk } from '../lib/routes'
 import { DayLoopLogo } from './DayLoopLogo'
 import { NotificationBell } from './NotificationBell'
@@ -27,7 +27,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function Navbar() {
   const { user, signOut } = useAuth()
-  const isDev = isDeveloperEmail(user?.email)
+  const { data: isDev = false } = useIsAdmin()
   const [theme, setTheme] = useState<'dark' | 'light'>(() =>
     localStorage.getItem('dayloop-theme') === 'light' ? 'light' : 'dark'
   )

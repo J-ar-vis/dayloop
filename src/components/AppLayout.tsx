@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Navbar } from './Navbar'
 import { useAuth } from '../context/AuthContext'
+import { useTouchLastSeen } from '../hooks/useAdmin'
 import { getLocalDateString } from '../lib/dates'
 import { prefetchAllAppRoutes } from '../lib/routes'
 import {
@@ -23,6 +24,8 @@ export function AppLayout() {
   const { user } = useAuth()
   const qc = useQueryClient()
   const userId = user?.id ?? ''
+
+  useTouchLastSeen()
 
   useEffect(() => {
     if (!userId) return
