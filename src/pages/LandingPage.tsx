@@ -251,9 +251,9 @@ export function LandingPage() {
   ]
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-slate-950 text-slate-100">
+    <div className="min-h-screen overflow-x-clip bg-slate-950 text-slate-100">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
+      <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5">
           <Link to="/" className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-white">
             <DayLoopLogo size={30} />
