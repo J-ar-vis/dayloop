@@ -4,32 +4,28 @@ import { Link } from 'react-router-dom'
 import { HeatmapCalendar } from '../components/HeatmapCalendar'
 import { GridSkeleton } from '../components/Skeletons'
 import { useCategories, useHabits, useLogs } from '../hooks/useDayLoopData'
+import { usePreferences } from '../hooks/usePreferences'
 import {
   formatFriendlyDate,
   formatMonthTitle,
   getCalendarGridDays,
-  getLocalDateString,
+  getMonthBounds,
 } from '../lib/dates'
 import { isHabitScheduledOnDate } from '../lib/recurrence'
 
 const DAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export function CalendarPage() {
-  const todayStr = getLocalDateString()
-  const now = useMemo(() => new Date(), [])
+  const { todayStr } = usePreferences()
   const [viewMode, setViewMode] = useState<'month' | 'heatmap'>('month')
-  const [year, setYear] = useState(now.getFullYear())
-  const [month0, setMonth0] = useState(now.getMonth())
+  const [year, setYear] = useState(() => Number(todayStr.slice(0, 4)))
+  const [month0, setMonth0] = useState(() => Number(todayStr.slice(5, 7)) - 1)
   const [selectedDay, setSelectedDay] = useState(todayStr)
 
-  const rangeStart =
-    viewMode === 'heatmap'
-      ? `${year}-01-01`
-      : getLocalDateString(new Date(year, month0, 1))
-  const rangeEnd =
-    viewMode === 'heatmap'
-      ? `${year}-12-31`
-      : getLocalDateString(new Date(year, month0 + 1, 0))
+  const monthFirstStr = `${year}-${String(month0 + 1).padStart(2, '0')}-01`
+  const monthBounds = getMonthBounds(monthFirstStr)
+  const rangeStart = viewMode === 'heatmap' ? `${year}-01-01` : monthBounds.start
+  const rangeEnd = viewMode === 'heatmap' ? `${year}-12-31` : monthBounds.end
 
   const habitsQ = useHabits()
   const categoriesQ = useCategories()
@@ -92,10 +88,12 @@ export function CalendarPage() {
       setYear((y) => y + delta)
       return
     }
-    const d = new Date(year, month0 + delta, 1)
-    setYear(d.getFullYear())
-    setMonth0(d.getMonth())
-    setSelectedDay(getLocalDateString(d))
+    const d = new Date(Date.UTC(year, month0 + delta, 1))
+    const nextY = d.getUTCFullYear()
+    const nextM0 = d.getUTCMonth()
+    setYear(nextY)
+    setMonth0(nextM0)
+    setSelectedDay(`${nextY}-${String(nextM0 + 1).padStart(2, '0')}-01`)
   }
 
   const selectedSummary = useMemo(
@@ -165,8 +163,8 @@ export function CalendarPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setYear(now.getFullYear())
-                  setMonth0(now.getMonth())
+                  setYear(Number(todayStr.slice(0, 4)))
+                  setMonth0(Number(todayStr.slice(5, 7)) - 1)
                   setSelectedDay(todayStr)
                 }}
                 className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"

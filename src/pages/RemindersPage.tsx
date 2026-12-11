@@ -5,8 +5,8 @@ import { BellRing, CalendarPlus, Pause, Play, Plus, Smartphone, Trash2 } from 'l
 import { GridSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
 import { queryKeys, useHabits, useReminders } from '../hooks/useDayLoopData'
+import { usePreferences } from '../hooks/usePreferences'
 import { downloadIcsCalendar } from '../lib/calendarExport'
-import { getLocalDateString } from '../lib/dates'
 import { WEEKDAY_LABELS } from '../lib/recurrence'
 import {
   computeSnoozeUntil,
@@ -20,7 +20,7 @@ export function RemindersPage() {
   const { user } = useAuth()
   const qc = useQueryClient()
   const userId = user?.id ?? ''
-  const todayStr = getLocalDateString()
+  const { prefs, todayStr } = usePreferences()
 
   const remindersQ = useReminders()
   const habitsQ = useHabits()
@@ -163,7 +163,7 @@ export function RemindersPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => downloadIcsCalendar(habits, reminders)}
+              onClick={() => downloadIcsCalendar(habits, reminders, prefs.timezone)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
             >
               <CalendarPlus className="h-4 w-4 text-emerald-400" />

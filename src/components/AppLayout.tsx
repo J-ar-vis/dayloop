@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Navbar } from './Navbar'
 import { useAuth } from '../context/AuthContext'
 import { useTouchLastSeen } from '../hooks/useAdmin'
-import { getLocalDateString } from '../lib/dates'
+import { usePreferences } from '../hooks/usePreferences'
 import { prefetchAllAppRoutes } from '../lib/routes'
 import {
   fetchCategories,
@@ -24,12 +24,12 @@ export function AppLayout() {
   const { user } = useAuth()
   const qc = useQueryClient()
   const userId = user?.id ?? ''
+  const { todayStr } = usePreferences()
 
   useTouchLastSeen()
 
   useEffect(() => {
     if (!userId) return
-    const today = getLocalDateString()
 
     // Warm core datasets once in parallel after login so page switches are instant.
     void Promise.all([
@@ -50,11 +50,11 @@ export function AppLayout() {
         queryFn: () => fetchReminders(userId),
       }),
       qc.prefetchQuery({
-        queryKey: queryKeys.logs(userId, today, today),
-        queryFn: () => fetchLogsRange(userId, today, today),
+        queryKey: queryKeys.logs(userId, todayStr, todayStr),
+        queryFn: () => fetchLogsRange(userId, todayStr, todayStr),
       }),
     ])
-  }, [qc, userId])
+  }, [qc, userId, todayStr])
 
   useEffect(() => {
     if (typeof window === 'undefined') return

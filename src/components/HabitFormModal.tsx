@@ -2,9 +2,9 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { usePreferences } from '../hooks/usePreferences'
 import {
   computeMinutesBetween,
-  getLocalDateString,
   getMonthBounds,
   getYearBounds,
 } from '../lib/dates'
@@ -30,7 +30,7 @@ export function HabitFormModal({
   onCategoryCreated,
 }: Props) {
   const { user } = useAuth()
-  const today = getLocalDateString()
+  const { todayStr: today } = usePreferences()
 
   const [title, setTitle] = useState(habit?.title ?? '')
   const [categoryId, setCategoryId] = useState(habit?.category_id ?? categories[0]?.id ?? '')

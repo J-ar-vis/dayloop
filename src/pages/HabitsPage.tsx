@@ -19,6 +19,7 @@ import {
   useReminders,
   useSubcategories,
 } from '../hooks/useDayLoopData'
+import { usePreferences } from '../hooks/usePreferences'
 import { buildGoogleCalendarUrl, downloadIcsCalendar } from '../lib/calendarExport'
 import { seedDemoData } from '../lib/demoData'
 import { WEEKDAY_LABELS } from '../lib/recurrence'
@@ -29,6 +30,7 @@ export function HabitsPage() {
   const { user } = useAuth()
   const qc = useQueryClient()
   const userId = user?.id ?? ''
+  const { prefs } = usePreferences()
 
   const habitsQ = useHabits()
   const categoriesQ = useCategories()
@@ -114,7 +116,7 @@ export function HabitsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => downloadIcsCalendar(habits, reminders)}
+              onClick={() => downloadIcsCalendar(habits, reminders, prefs.timezone)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 cursor-pointer"
               title="Import into Google Calendar or Apple Calendar"
             >
@@ -202,7 +204,7 @@ export function HabitsPage() {
 
                   <div className="flex items-center gap-1.5">
                     <a
-                      href={buildGoogleCalendarUrl(h)}
+                      href={buildGoogleCalendarUrl(h, prefs.timezone)}
                       target="_blank"
                       rel="noreferrer"
                       title="Add to Google Calendar"

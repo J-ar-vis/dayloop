@@ -1,4 +1,9 @@
-import { getIsoWeekday, getLocalDateString } from './dates'
+import {
+  getIsoWeekday,
+  getLogicalDateString,
+  getSystemTimeZone,
+  getZonedDateTimeParts,
+} from './dates'
 import { isHabitScheduledOnDate } from './recurrence'
 import type { Habit, Reminder } from '../types/habit'
 
@@ -30,19 +35,22 @@ export function getEffectiveReminderTime(
 export function isReminderDueNow(
   reminder: Reminder,
   habit: Habit | undefined,
-  now: Date = new Date()
+  now: Date = new Date(),
+  timeZone?: string,
+  dayBoundaryHour = 0
 ): boolean {
   if (!reminder.active) return false
   if (reminder.snoozed_until && now < new Date(reminder.snoozed_until)) {
     return false
   }
 
-  const todayStr = getLocalDateString(now)
+  const tz = timeZone ?? getSystemTimeZone()
+  const todayStr = getLogicalDateString(now, tz, dayBoundaryHour)
   const todayIso = getIsoWeekday(todayStr)
 
   // Check if dismissed/sent earlier today
   if (reminder.last_sent_at) {
-    const lastSentDay = getLocalDateString(new Date(reminder.last_sent_at))
+    const lastSentDay = getLogicalDateString(new Date(reminder.last_sent_at), tz, dayBoundaryHour)
     if (lastSentDay === todayStr) return false
   }
 
@@ -67,7 +75,8 @@ export function isReminderDueNow(
   if (!effectiveTime) return false
 
   const targetMins = parseTimeToMinutes(effectiveTime)
-  const nowMins = now.getHours() * 60 + now.getMinutes()
+  const parts = getZonedDateTimeParts(now, tz)
+  const nowMins = parts.hour * 60 + parts.minute
   // Due if within [targetMins, targetMins + 120] window today
   return nowMins >= targetMins && nowMins <= targetMins + 120
 }

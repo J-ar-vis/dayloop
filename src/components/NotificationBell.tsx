@@ -4,6 +4,7 @@ import { Bell, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { queryKeys, useHabits, useReminders } from '../hooks/useDayLoopData'
+import { usePreferences } from '../hooks/usePreferences'
 import {
   computeSnoozeUntil,
   getEffectiveReminderTime,
@@ -15,6 +16,7 @@ import type { Reminder } from '../types/habit'
 export function NotificationBell() {
   const { user } = useAuth()
   const qc = useQueryClient()
+  const { prefs } = usePreferences()
   const { data: allReminders = [] } = useReminders()
   const { data: allHabits = [] } = useHabits()
   const [open, setOpen] = useState(false)
@@ -38,9 +40,15 @@ export function NotificationBell() {
   const dueReminders = useMemo(
     () =>
       reminders.filter((r) =>
-        isReminderDueNow(r, r.habit_id ? habitMap.get(r.habit_id) : undefined, nowTick)
+        isReminderDueNow(
+          r,
+          r.habit_id ? habitMap.get(r.habit_id) : undefined,
+          nowTick,
+          prefs.timezone,
+          prefs.day_boundary_hour
+        )
       ),
-    [reminders, habitMap, nowTick]
+    [reminders, habitMap, nowTick, prefs.timezone, prefs.day_boundary_hour]
   )
 
   useEffect(() => {

@@ -9,4 +9,5 @@ export const queryKeys = {
   isAdmin: (userId: string) => ['is_admin', userId] as const,
   adminStats: (userId: string) => ['admin_stats', userId] as const,
   adminUsers: (userId: string) => ['admin_users', userId] as const,
+  preferences: (userId: string) => ['preferences', userId] as const,
 }

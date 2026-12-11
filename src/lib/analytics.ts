@@ -1,4 +1,13 @@
-import { getIsoWeekday, getLocalDateString, getMonthBounds, getYearBounds, parseLocalDate } from './dates'
+import {
+  diffCalendarDays,
+  getIsoWeekday,
+  getLocalDateString,
+  getLogicalDateString,
+  getMonthBounds,
+  getYearBounds,
+  parseUtcDate,
+  shiftLocalDate,
+} from './dates'
 import { isHabitScheduledOnDate } from './recurrence'
 import type { Category, Habit, HabitLog } from '../types/habit'
 
@@ -63,12 +72,11 @@ export interface DashboardAnalytics {
 export function enumerateDates(startStr: string, endStr: string): string[] {
   if (!startStr || !endStr || startStr > endStr) return []
   const result: string[] = []
-  const cursor = parseLocalDate(startStr)
-  const end = parseLocalDate(endStr)
+  let cursor = startStr
   // Safety cap at 400 days to avoid runaway loops on invalid inputs
-  while (cursor <= end && result.length < 400) {
-    result.push(getLocalDateString(cursor))
-    cursor.setDate(cursor.getDate() + 1)
+  while (cursor <= endStr && result.length < 400) {
+    result.push(cursor)
+    cursor = shiftLocalDate(cursor, 1)
   }
   return result
 }
@@ -82,11 +90,9 @@ export function getDateRangeForPeriod(
   if (period === 'daily') return { startStr: todayStr, endStr: todayStr }
   if (period === 'weekly') {
     const iso = getIsoWeekday(todayStr)
-    const mon = parseLocalDate(todayStr)
-    mon.setDate(mon.getDate() - (iso - 1))
-    const sun = new Date(mon)
-    sun.setDate(sun.getDate() + 6)
-    return { startStr: getLocalDateString(mon), endStr: getLocalDateString(sun) }
+    const monday = shiftLocalDate(todayStr, -(iso - 1))
+    const sunday = shiftLocalDate(monday, 6)
+    return { startStr: monday, endStr: sunday }
   }
   if (period === 'monthly') {
     const b = getMonthBounds(todayStr)
@@ -141,9 +147,23 @@ export function computeAnalytics(params: {
   todayStr: string
   categoryFilter: string
   habitFilter: string
+  timeZone?: string
+  dayBoundaryHour?: number
+  skipNeutral?: boolean
 }): DashboardAnalytics {
-  const { habits, categories, logs, startStr, endStr, todayStr, categoryFilter, habitFilter } =
-    params
+  const {
+    habits,
+    categories,
+    logs,
+    startStr,
+    endStr,
+    todayStr,
+    categoryFilter,
+    habitFilter,
+    timeZone,
+    dayBoundaryHour = 0,
+    skipNeutral = false,
+  } = params
 
   const filteredHabits = habits.filter((h) => {
     if (categoryFilter !== 'all' && (h.category_id ?? 'uncategorized') !== categoryFilter) {
@@ -173,6 +193,7 @@ export function computeAnalytics(params: {
     achievedMins: number
     scheduled: number
     completed: number
+    skipped: number
     sameDay: number
     backdated: number
   }[] = []
@@ -196,6 +217,7 @@ export function computeAnalytics(params: {
     let dayAchieved = 0
     let dayScheduled = 0
     let dayCompleted = 0
+    let daySkipped = 0
     let daySameDay = 0
     let dayBackdated = 0
     const catDayMap = new Map<string, { scheduled: number; completed: number }>()
@@ -232,17 +254,13 @@ export function computeAnalytics(params: {
         catEntry.completed += 1
 
         if (log.completed_at) {
-          const completedLocal = getLocalDateString(new Date(log.completed_at))
+          const completedLocal = timeZone
+            ? getLogicalDateString(new Date(log.completed_at), timeZone, dayBoundaryHour)
+            : getLocalDateString(new Date(log.completed_at))
           if (completedLocal > d) {
             dayBackdated += 1
             backdatedLogs += 1
-            const diffDays = Math.max(
-              1,
-              Math.round(
-                (parseLocalDate(completedLocal).getTime() - parseLocalDate(d).getTime()) /
-                  86400000
-              )
-            )
+            const diffDays = Math.max(1, diffCalendarDays(d, completedLocal))
             backdateDelaySum += diffDays
           } else {
             daySameDay += 1
@@ -260,6 +278,7 @@ export function computeAnalytics(params: {
           }
         }
       } else if (log?.status === 'skipped') {
+        daySkipped += 1
         skippedHabits += 1
       } else if (d < todayStr) {
         missedHabits += 1
@@ -296,6 +315,7 @@ export function computeAnalytics(params: {
       achievedMins: dayAchieved,
       scheduled: dayScheduled,
       completed: dayCompleted,
+      skipped: daySkipped,
       sameDay: daySameDay,
       backdated: dayBackdated,
     })
@@ -322,7 +342,10 @@ export function computeAnalytics(params: {
       const ym = r.date.slice(0, 7)
       let label = monthLabelCache.get(ym)
       if (!label) {
-        label = parseLocalDate(`${ym}-01`).toLocaleDateString('en-IN', { month: 'short' })
+        label = parseUtcDate(`${ym}-01`).toLocaleDateString('en-IN', {
+          timeZone: 'UTC',
+          month: 'short',
+        })
         monthLabelCache.set(ym, label)
       }
       const b = monthBuckets.get(ym) ?? {
@@ -358,7 +381,8 @@ export function computeAnalytics(params: {
     }
   } else {
     for (const r of dayRows) {
-      const label = parseLocalDate(r.date).toLocaleDateString('en-IN', {
+      const label = parseUtcDate(r.date).toLocaleDateString('en-IN', {
+        timeZone: 'UTC',
         day: 'numeric',
         month: 'short',
       })
@@ -419,6 +443,9 @@ export function computeAnalytics(params: {
   const overallStreaks = computeStreakForDates(allDates, todayStr, (d) => {
     const row = dayRowMap.get(d)
     if (!row || row.scheduled === 0) return null
+    if (skipNeutral && row.skipped > 0 && row.completed + row.skipped === row.scheduled) {
+      return null
+    }
     return row.completed === row.scheduled
   })
 
@@ -430,7 +457,9 @@ export function computeAnalytics(params: {
       const s = computeStreakForDates(allDates, todayStr, (d) => {
         if (!isHabitScheduledOnDate(h, d)) return null
         scheduledCount += 1
-        const ok = logMap.get(`${h.id}_${d}`)?.status === 'completed'
+        const status = logMap.get(`${h.id}_${d}`)?.status
+        if (skipNeutral && status === 'skipped') return null
+        const ok = status === 'completed'
         if (ok) completedCount += 1
         return ok
       })
@@ -469,7 +498,8 @@ export function computeAnalytics(params: {
   }
   if (bestDay) {
     insights.push(
-      `Best day in range: ${parseLocalDate(bestDay.date).toLocaleDateString('en-IN', {
+      `Best day in range: ${parseUtcDate(bestDay.date).toLocaleDateString('en-IN', {
+        timeZone: 'UTC',
         weekday: 'short',
         day: 'numeric',
         month: 'short',

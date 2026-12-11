@@ -9,6 +9,7 @@ import {
   ListTodo,
   LogOut,
   Moon,
+  Settings,
   Shield,
   Sun,
   WifiOff,
@@ -19,6 +20,7 @@ import { useIsAdmin } from '../hooks/useAdmin'
 import { prefetchRouteChunk } from '../lib/routes'
 import { DayLoopLogo } from './DayLoopLogo'
 import { NotificationBell } from './NotificationBell'
+import { PreferencesModal } from './PreferencesModal'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -33,6 +35,7 @@ export function Navbar() {
   )
   const [offline, setOffline] = useState(!navigator.onLine)
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [prefsOpen, setPrefsOpen] = useState(false)
 
   useEffect(() => {
     document.documentElement.classList.toggle('light', theme === 'light')
@@ -187,6 +190,15 @@ export function Navbar() {
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <NotificationBell />
+            <button
+              type="button"
+              onClick={() => setPrefsOpen(true)}
+              aria-label="Timezone and preferences"
+              title="Timezone and day boundary settings"
+              className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 cursor-pointer"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
             <span className="hidden lg:inline text-xs text-slate-400">{user?.email}</span>
             <button
               type="button"
@@ -226,6 +238,8 @@ export function Navbar() {
           Alerts
         </NavLink>
       </nav>
+
+      {prefsOpen && <PreferencesModal onClose={() => setPrefsOpen(false)} />}
     </>
   )
 }

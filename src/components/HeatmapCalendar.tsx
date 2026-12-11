@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { formatFriendlyDate, getLocalDateString, parseLocalDate } from '../lib/dates'
+import { formatFriendlyDate, getIsoWeekday, parseUtcDate, shiftLocalDate } from '../lib/dates'
 import { isHabitScheduledOnDate } from '../lib/recurrence'
 import type { Habit, HabitLog } from '../types/habit'
 
@@ -43,19 +43,18 @@ export function HeatmapCalendar({
   const weeks = useMemo(() => {
     const logMap = new Map(logs.map((l) => [`${l.habit_id}_${l.log_date}`, l]))
 
-    const jan1 = new Date(year, 0, 1)
-    const dec31 = new Date(year, 11, 31)
-    const jan1Iso = jan1.getDay() === 0 ? 7 : jan1.getDay()
-
-    const cursor = new Date(jan1)
-    cursor.setDate(cursor.getDate() - (jan1Iso - 1))
+    const jan1Str = `${year}-01-01`
+    const dec31Str = `${year}-12-31`
+    const jan1Iso = getIsoWeekday(jan1Str)
+    let cursorStr = shiftLocalDate(jan1Str, -(jan1Iso - 1))
+    const yearPrefix = `${year}-`
 
     const result: HeatmapCell[][] = []
-    while (cursor <= dec31) {
+    while (cursorStr <= dec31Str) {
       const week: HeatmapCell[] = []
       for (let i = 0; i < 7; i++) {
-        if (cursor.getFullYear() === year) {
-          const dateStr = getLocalDateString(cursor)
+        if (cursorStr.startsWith(yearPrefix)) {
+          const dateStr = cursorStr
           let scheduledCount = 0
           let completedCount = 0
 
@@ -87,7 +86,7 @@ export function HeatmapCalendar({
             tooltip: '',
           })
         }
-        cursor.setDate(cursor.getDate() + 1)
+        cursorStr = shiftLocalDate(cursorStr, 1)
       }
       result.push(week)
     }
@@ -97,9 +96,9 @@ export function HeatmapCalendar({
   const monthLabels = useMemo(
     () =>
       Array.from({ length: 12 }, (_, m) =>
-        parseLocalDate(`${year}-${String(m + 1).padStart(2, '0')}-01`).toLocaleDateString(
+        parseUtcDate(`${year}-${String(m + 1).padStart(2, '0')}-01`).toLocaleDateString(
           'en-IN',
-          { month: 'short' }
+          { timeZone: 'UTC', month: 'short' }
         )
       ),
     [year]

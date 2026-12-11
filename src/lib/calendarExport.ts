@@ -1,4 +1,4 @@
-import { getLocalDateString } from './dates'
+import { getLogicalDateString, getSystemTimeZone, isValidTimeZone } from './dates'
 import { formatMinutesToHHMM } from './reminders'
 import type { Habit, Reminder } from '../types/habit'
 
@@ -34,9 +34,14 @@ function buildRRule(habit: Habit): string | null {
   return `FREQ=DAILY${until}`
 }
 
-/** Builds a zero-config "Add to Google Calendar" URL for a single habit. */
-export function buildGoogleCalendarUrl(habit: Habit): string {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
+function resolveExportTz(timeZone?: string): string {
+  if (timeZone && isValidTimeZone(timeZone)) return timeZone
+  return getSystemTimeZone()
+}
+
+/** Builds a zero-config "Add to Google Calendar" URL for a single habit with TZID/ctz. */
+export function buildGoogleCalendarUrl(habit: Habit, timeZone?: string): string {
+  const tz = resolveExportTz(timeZone)
   const startDate = compactDate(habit.start_date)
   const dates = habit.start_time
     ? `${startDate}T${compactTime(habit.start_time)}/${startDate}T${compactTime(
@@ -61,9 +66,14 @@ function escapeIcsText(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
 }
 
-/** Generates and downloads an RFC-5545 .ics file with habits, recurrences, and VALARM phone reminders. */
-export function downloadIcsCalendar(habits: Habit[], reminders: Reminder[]): void {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
+/** Builds RFC-5545 .ics calendar contents with TZID metadata and VALARM phone reminders. */
+export function buildIcsContent(
+  habits: Habit[],
+  reminders: Reminder[],
+  timeZone?: string,
+  todayOverride?: string
+): string {
+  const tz = resolveExportTz(timeZone)
   const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -72,6 +82,9 @@ export function downloadIcsCalendar(habits: Habit[], reminders: Reminder[]): voi
     'CALSCALE:GREGORIAN',
     'X-WR-CALNAME:DayLoop Habits',
     `X-WR-TIMEZONE:${tz}`,
+    'BEGIN:VTIMEZONE',
+    `TZID:${tz}`,
+    'END:VTIMEZONE',
   ]
 
   const remindersByHabit = new Map<string, Reminder[]>()
@@ -112,7 +125,7 @@ export function downloadIcsCalendar(habits: Habit[], reminders: Reminder[]): voi
   }
 
   // Standalone reminders
-  const todayStr = getLocalDateString()
+  const todayStr = todayOverride ?? getLogicalDateString(new Date(), tz)
   for (const r of reminders.filter((x) => x.active && !x.habit_id)) {
     const dateStr = compactDate(r.remind_date ?? todayStr)
     const timeStr = r.remind_time ? r.remind_time.slice(0, 5) : '09:00'
@@ -140,8 +153,20 @@ export function downloadIcsCalendar(habits: Habit[], reminders: Reminder[]): voi
   }
 
   lines.push('END:VCALENDAR')
+  return lines.join('\r\n')
+}
 
-  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' })
+/** Generates and downloads an RFC-5545 .ics file with TZID metadata and VALARM reminders. */
+export function downloadIcsCalendar(
+  habits: Habit[],
+  reminders: Reminder[],
+  timeZone?: string
+): void {
+  const tz = resolveExportTz(timeZone)
+  const todayStr = getLogicalDateString(new Date(), tz)
+  const ics = buildIcsContent(habits, reminders, tz, todayStr)
+
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

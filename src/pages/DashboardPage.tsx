@@ -21,13 +21,14 @@ import {
 import { HeatmapCalendar } from '../components/HeatmapCalendar'
 import { DashboardSkeleton } from '../components/Skeletons'
 import { useCategories, useHabits, useLogs } from '../hooks/useDayLoopData'
+import { usePreferences } from '../hooks/usePreferences'
 import {
   computeAnalytics,
   exportLogsToCsv,
   getDateRangeForPeriod,
 } from '../lib/analytics'
 import type { DashboardPeriod } from '../lib/analytics'
-import { formatFriendlyDate, getLocalDateString, getMonthBounds } from '../lib/dates'
+import { formatFriendlyDate, getMonthBounds } from '../lib/dates'
 
 function MiniSparkline({ values, color }: { values: number[]; color: string }) {
   if (values.length < 2) {
@@ -51,7 +52,7 @@ function MiniSparkline({ values, color }: { values: number[]; color: string }) {
 }
 
 export function DashboardPage() {
-  const todayStr = getLocalDateString()
+  const { prefs, todayStr } = usePreferences()
   const monthBounds = getMonthBounds(todayStr)
   const currentYear = Number(todayStr.slice(0, 4))
 
@@ -91,8 +92,23 @@ export function DashboardPage() {
         todayStr,
         categoryFilter,
         habitFilter,
+        timeZone: prefs.timezone,
+        dayBoundaryHour: prefs.day_boundary_hour,
+        skipNeutral: prefs.skip_neutral_streaks,
       }),
-    [habits, categories, logs, startStr, endStr, todayStr, categoryFilter, habitFilter]
+    [
+      habits,
+      categories,
+      logs,
+      startStr,
+      endStr,
+      todayStr,
+      categoryFilter,
+      habitFilter,
+      prefs.timezone,
+      prefs.day_boundary_hour,
+      prefs.skip_neutral_streaks,
+    ]
   )
 
   const expectedHrs = (analytics.expectedMinutes / 60).toFixed(1)

@@ -16,14 +16,15 @@ import {
   useLogs,
   useOptimisticLogMutation,
 } from '../hooks/useDayLoopData'
-import { formatFriendlyDate, getLocalDateString, shiftLocalDate } from '../lib/dates'
+import { usePreferences } from '../hooks/usePreferences'
+import { formatFriendlyDate, shiftLocalDate } from '../lib/dates'
 import { isHabitScheduledOnDate } from '../lib/recurrence'
 import type { Habit } from '../types/habit'
 
 export function TodayPage() {
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
-  const todayStr = getLocalDateString()
+  const { todayStr } = usePreferences()
   const paramDate = searchParams.get('date')
   const [selectedDate, setSelectedDate] = useState(
     paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate) ? paramDate : todayStr
