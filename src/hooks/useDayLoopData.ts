@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
+import { enqueueOfflineMutation, isLikelyNetworkError } from '../lib/offlineQueue'
 import { queryKeys } from '../lib/queryKeys'
 import { supabase } from '../lib/supabase'
 import type { Category, Habit, HabitLog, Reminder, Subcategory } from '../types/habit'
@@ -146,35 +147,50 @@ export function useOptimisticLogMutation(logDate: string) {
   return useMutation({
     mutationFn: async (input: LogMutationInput) => {
       if (!userId) throw new Error('Not signed in')
-      if (input.kind === 'delete') {
-        const { error } = await supabase
-          .from('habit_logs')
-          .delete()
-          .eq('habit_id', input.habitId)
-          .eq('log_date', input.logDate)
-        if (error) throw error
-        return null
+      const updatedAt = new Date().toISOString()
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueueOfflineMutation({ ...input, userId, updatedAt })
+        return { queuedOffline: true as const, log: null }
       }
 
-      const { data, error } = await supabase
-        .from('habit_logs')
-        .upsert(
-          {
-            user_id: userId,
-            habit_id: input.habitId,
-            log_date: input.logDate,
-            status: input.status,
-            actual_minutes: input.actualMinutes,
-            note: input.note,
-            skip_reason: input.skipReason,
-            completed_at: input.completedAt,
-          },
-          { onConflict: 'habit_id,log_date' }
-        )
-        .select(LOG_COLS)
-        .single()
-      if (error) throw error
-      return data as HabitLog
+      try {
+        if (input.kind === 'delete') {
+          const { error } = await supabase
+            .from('habit_logs')
+            .delete()
+            .eq('habit_id', input.habitId)
+            .eq('log_date', input.logDate)
+          if (error) throw error
+          return { queuedOffline: false as const, log: null }
+        }
+
+        const { data, error } = await supabase
+          .from('habit_logs')
+          .upsert(
+            {
+              user_id: userId,
+              habit_id: input.habitId,
+              log_date: input.logDate,
+              status: input.status,
+              actual_minutes: input.actualMinutes,
+              note: input.note,
+              skip_reason: input.skipReason,
+              completed_at: input.completedAt,
+            },
+            { onConflict: 'habit_id,log_date' }
+          )
+          .select(LOG_COLS)
+          .single()
+        if (error) throw error
+        return { queuedOffline: false as const, log: data as HabitLog }
+      } catch (err) {
+        if (isLikelyNetworkError(err)) {
+          await enqueueOfflineMutation({ ...input, userId, updatedAt })
+          return { queuedOffline: true as const, log: null }
+        }
+        throw err
+      }
     },
     onMutate: async (input) => {
       await qc.cancelQueries({ queryKey: dayKey })
@@ -210,18 +226,21 @@ export function useOptimisticLogMutation(logDate: string) {
         qc.setQueryData(dayKey, context.previous)
       }
     },
-    onSuccess: (saved, input) => {
-      if (input.kind === 'upsert' && saved) {
+    onSuccess: (res, input) => {
+      if (input.kind === 'upsert' && res.log) {
+        const saved = res.log
         qc.setQueryData<HabitLog[]>(dayKey, (curr = []) => [
           ...curr.filter((l) => l.habit_id !== input.habitId),
           saved,
         ])
       }
-      // Mark range queries (Calendar/Dashboard) stale so they reflect changes cleanly
-      qc.invalidateQueries({
-        queryKey: queryKeys.logsPrefix(userId),
-        predicate: (q) => q.queryKey[2] !== logDate || q.queryKey[3] !== logDate,
-      })
+      if (!res.queuedOffline) {
+        // Mark range queries (Calendar/Dashboard) stale so they reflect changes cleanly
+        qc.invalidateQueries({
+          queryKey: queryKeys.logsPrefix(userId),
+          predicate: (q) => q.queryKey[2] !== logDate || q.queryKey[3] !== logDate,
+        })
+      }
     },
   })
 }

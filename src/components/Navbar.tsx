@@ -9,6 +9,7 @@ import {
   ListTodo,
   LogOut,
   Moon,
+  RefreshCw,
   Settings,
   Shield,
   Sun,
@@ -17,6 +18,7 @@ import {
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useIsAdmin } from '../hooks/useAdmin'
+import { useOfflineSync } from '../hooks/useOfflineSync'
 import { prefetchRouteChunk } from '../lib/routes'
 import { DayLoopLogo } from './DayLoopLogo'
 import { NotificationBell } from './NotificationBell'
@@ -33,7 +35,7 @@ export function Navbar() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() =>
     localStorage.getItem('dayloop-theme') === 'light' ? 'light' : 'dark'
   )
-  const [offline, setOffline] = useState(!navigator.onLine)
+  const { isOnline, pendingCount, isSyncing, syncError, syncNow } = useOfflineSync()
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [prefsOpen, setPrefsOpen] = useState(false)
 
@@ -43,19 +45,13 @@ export function Navbar() {
   }, [theme])
 
   useEffect(() => {
-    const onOnline = () => setOffline(false)
-    const onOffline = () => setOffline(true)
     const onInstallPrompt = (e: Event) => {
       e.preventDefault()
       setInstallPrompt(e as BeforeInstallPromptEvent)
     }
 
-    window.addEventListener('online', onOnline)
-    window.addEventListener('offline', onOffline)
     window.addEventListener('beforeinstallprompt', onInstallPrompt)
     return () => {
-      window.removeEventListener('online', onOnline)
-      window.removeEventListener('offline', onOffline)
       window.removeEventListener('beforeinstallprompt', onInstallPrompt)
     }
   }, [])
@@ -81,15 +77,42 @@ export function Navbar() {
 
   return (
     <>
-      {offline && (
+      {!isOnline ? (
         <div
           role="status"
           className="flex items-center justify-center gap-2 bg-amber-500/15 border-b border-amber-500/30 px-4 py-1.5 text-xs text-amber-300"
         >
-          <WifiOff className="h-3.5 w-3.5" />
-          You are offline. Reconnect to sync changes with Supabase.
+          <WifiOff className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            Offline mode — changes are saved locally
+            {pendingCount > 0 ? ` (${pendingCount} queued)` : ''} and will sync when online.
+          </span>
         </div>
-      )}
+      ) : isSyncing ? (
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 bg-emerald-500/15 border-b border-emerald-500/30 px-4 py-1.5 text-xs text-emerald-300"
+        >
+          <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+          <span>Syncing {pendingCount} offline change(s)...</span>
+        </div>
+      ) : pendingCount > 0 ? (
+        <div
+          role="status"
+          className="flex items-center justify-center gap-3 bg-sky-500/15 border-b border-sky-500/30 px-4 py-1.5 text-xs text-sky-200"
+        >
+          <span>
+            {pendingCount} offline change(s) pending{syncError ? ` (${syncError})` : ''}
+          </span>
+          <button
+            type="button"
+            onClick={() => void syncNow()}
+            className="rounded border border-sky-400/40 bg-sky-500/20 px-2 py-0.5 text-[11px] font-medium hover:bg-sky-500/30 cursor-pointer"
+          >
+            Sync Now
+          </button>
+        </div>
+      ) : null}
 
       <header className="border-b border-slate-800 bg-slate-900/70 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
